@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>IN TUNE</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;500;600;700&family=Press+Start+2P&family=DotGothic16&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=VT323&family=Press+Start+2P&family=DotGothic16&display=swap" rel="stylesheet">
 <style>
   :root{
     --bg:#f6f1e7; --paper:#fffdf8; --ink:#1d1a16; --muted:#7a7166; --line:#2b2621;
@@ -16,41 +16,43 @@
       --g:#ef6f5e; --f:#6fa8ee; --space:#6b6357; --chip:#2b271f; }
   }
   *{box-sizing:border-box}
-  body{margin:0;background:var(--bg);color:var(--ink);font-family:Pixelify Sans,system-ui,sans-serif}
+  html{font-size-adjust:.56;font-synthesis:none}
+  #menu,#circle,#circle *{font-size-adjust:none}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:VT323,system-ui,sans-serif}
   .wrap{max-width:860px;margin:0 auto;padding:24px 18px 60px}
-  h1{font-family:Pixelify Sans,serif;font-weight:700;font-size:30px;margin:0 0 4px;letter-spacing:-.01em}
+  h1{font-family:VT323,serif;font-weight:700;font-size:30px;margin:0 0 4px;letter-spacing:-.01em}
   .sub{color:var(--muted);margin:0 0 20px;font-size:14px}
   .tabs{display:flex;gap:6px;margin-bottom:16px}
-  .tab{border:1px solid var(--line);background:transparent;color:var(--ink);padding:8px 16px;border-radius:999px;font:500 14px Pixelify Sans;cursor:pointer}
-  .pill{border:1px solid var(--line);background:transparent;color:var(--ink);padding:8px 16px;border-radius:999px;font:500 14px Pixelify Sans;cursor:pointer}
+  .tab{border:1px solid var(--line);background:transparent;color:var(--ink);padding:8px 16px;border-radius:999px;font:500 14px VT323;cursor:pointer}
+  .pill{border:1px solid var(--line);background:transparent;color:var(--ink);padding:8px 16px;border-radius:999px;font:500 14px VT323;cursor:pointer}
   .pill.on{background:var(--ok);color:#fff;border-color:var(--ok)}
   .tab.on{background:var(--ink);color:var(--paper)}
   .card{background:var(--paper);border-radius:16px;padding:18px;box-shadow:0 1px 0 rgba(0,0,0,.06),0 8px 24px rgba(0,0,0,.05);margin-bottom:16px}
   .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
   .seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
-  .seg button{border:0;background:transparent;color:var(--ink);padding:7px 12px;font:500 13px Pixelify Sans;cursor:pointer}
+  .seg button{border:0;background:transparent;color:var(--ink);padding:7px 12px;font:500 13px VT323;cursor:pointer}
   .seg button.on{background:var(--ink);color:var(--paper)}
   label.small{font-size:13px;color:var(--muted);margin-right:2px}
-  svg text{font-family:Pixelify Sans,sans-serif}
+  svg text{font-family:VT323,sans-serif}
   .staffwrap{display:flex;justify-content:center}
   .answers{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;margin-top:10px}
-  .answers button{font:600 22px Pixelify Sans,serif;padding:14px 0;border-radius:12px;border:1px solid var(--line);background:var(--paper);color:var(--ink);cursor:pointer;transition:transform .06s}
+  .answers button{font:600 22px VT323,serif;padding:14px 0;border-radius:12px;border:1px solid var(--line);background:var(--paper);color:var(--ink);cursor:pointer;transition:transform .06s}
   .answers button:active{transform:scale(.96)}
   .answers button.right{background:var(--ok);color:#fff;border-color:var(--ok)}
   .answers button.wrong{background:var(--bad);color:#fff;border-color:var(--bad)}
   .stats{display:flex;gap:18px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin-top:12px}
-  .stats b{color:var(--ink);font-size:18px;font-family:Pixelify Sans,serif;display:block}
-  .feedback{min-height:26px;text-align:center;font:500 16px Pixelify Sans;margin-top:4px}
+  .stats b{color:var(--ink);font-size:18px;font-family:VT323,serif;display:block}
+  .feedback{min-height:26px;text-align:center;font:500 16px VT323;margin-top:4px}
   .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
   .chip{background:var(--chip);border-radius:8px;padding:5px 8px;font-size:12px}
   .chip i{font-style:normal;font-weight:600}
   .hint{font-size:13px;color:var(--muted);line-height:1.5}
   .legend{display:flex;gap:14px;font-size:13px;flex-wrap:wrap;margin:6px 0 2px}
   .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
-  .chain{font:600 22px Pixelify Sans,serif;letter-spacing:.08em;text-align:center;margin:10px 0 4px}
+  .chain{font:600 22px VT323,serif;letter-spacing:.08em;text-align:center;margin:10px 0 4px}
   .chain span{padding:0 2px}
   .kbd{display:flex;justify-content:center;overflow-x:auto;margin-top:6px}
-  .linkbtn{background:none;border:0;color:var(--muted);text-decoration:underline;cursor:pointer;font:13px Pixelify Sans}
+  .linkbtn{background:none;border:0;color:var(--muted);text-decoration:underline;cursor:pointer;font:13px VT323}
   :root{--hi:#39ff14}
   #tpiano{position:fixed;left:0;right:0;bottom:0;z-index:40;display:none;background:#0b0b0b;padding:6px 6px calc(8px + env(safe-area-inset-bottom));touch-action:none;user-select:none;-webkit-user-select:none}
   body.touchkb #tpiano{display:block}
@@ -80,8 +82,8 @@
   .hidden{display:none}
   body.live .tabs{display:none}
   #chordRead{display:grid;grid-template-columns:1fr auto;align-items:end;gap:2px 18px;margin:4px 2px 10px}
-  #cSym{font:700 52px Pixelify Sans,serif;line-height:1.05;color:var(--ink);min-height:56px}
-  #cRn{font:600 40px Pixelify Sans,serif;line-height:1;color:var(--hi,var(--ink));white-space:nowrap}
+  #cSym{font:700 52px VT323,serif;line-height:1.05;color:var(--ink);min-height:56px}
+  #cRn{font:600 40px VT323,serif;line-height:1;color:var(--hi,var(--ink));white-space:nowrap}
   #cRn sup{font-size:.5em}
   #cRn .fig{display:inline-flex;flex-direction:column;font-size:.42em;line-height:1;vertical-align:.55em;margin-left:1px}
   #cName{grid-column:1/-1;font-size:14px;color:var(--muted)}
@@ -157,7 +159,7 @@
   /* options menu */
   details.opts{display:flex;justify-content:flex-end;position:relative;z-index:20;margin:-6px 0 6px}
   details.opts > summary{list-style:none;display:inline-flex;align-items:center;gap:8px;margin-left:auto;cursor:pointer;
-    border:1px solid var(--line);border-radius:10px;padding:6px 12px;font:500 13px Pixelify Sans;color:var(--ink);user-select:none}
+    border:1px solid var(--line);border-radius:10px;padding:6px 12px;font:500 13px VT323;color:var(--ink);user-select:none}
   details.opts > summary::-webkit-details-marker{display:none}
   details.opts .optsLbl{font-weight:600}
   #optsSum{color:var(--muted)}
@@ -230,11 +232,11 @@
         </div>
         <div class="row">
           <label class="small">Key</label>
-          <select id="keySel" style="font:500 13px Pixelify Sans;padding:6px 8px;border-radius:10px;border:1px solid var(--line);background:var(--paper);color:var(--ink)"></select>
+          <select id="keySel" style="font:500 13px VT323;padding:6px 8px;border-radius:10px;border:1px solid var(--line);background:var(--paper);color:var(--ink)"></select>
         </div>
         <div class="row">
           <label class="small">Label</label>
-          <select id="labSel" title="Shown after each correct note" style="font:500 13px Pixelify Sans;padding:6px 8px;border-radius:10px;border:1px solid var(--line);background:var(--paper);color:var(--ink)">
+          <select id="labSel" title="Shown after each correct note" style="font:500 13px VT323;padding:6px 8px;border-radius:10px;border:1px solid var(--line);background:var(--paper);color:var(--ink)">
             <option value="off">None</option><option value="caret">Degree (3̂)</option><option value="circled">Circled (③)</option><option value="movable">Movable Do</option><option value="fixed">Fixed Do</option>
           </select>
         </div>
@@ -246,7 +248,7 @@
         </div>
         <div class="row">
           <label class="small voiceOnly">Range</label>
-          <select id="tolSel" class="voiceOnly" title="Permissible range" style="font:500 13px Pixelify Sans;padding:6px 8px;border-radius:10px;border:1px solid var(--line);background:var(--paper);color:var(--ink)">
+          <select id="tolSel" class="voiceOnly" title="Permissible range" style="font:500 13px VT323;padding:6px 8px;border-radius:10px;border:1px solid var(--line);background:var(--paper);color:var(--ink)">
             <option value="25">±25¢</option><option value="50">±50¢</option><option value="75">±75¢</option>
           </select>
         </div>
@@ -303,7 +305,7 @@
     <div class="card">
       <div class="row fade" style="gap:12px;flex-wrap:wrap;margin-bottom:6px">
         <label class="small">Key</label>
-        <select id="liveKey" style="font:500 13px Pixelify Sans;padding:6px 8px;border-radius:10px;border:1px solid var(--line);background:var(--paper);color:var(--ink)"></select>
+        <select id="liveKey" style="font:500 13px VT323;padding:6px 8px;border-radius:10px;border:1px solid var(--line);background:var(--paper);color:var(--ink)"></select>
         <div class="seg" id="liveTon"><button data-v="maj">Major</button><button data-v="min">Minor</button></div>
         <label class="small chordsOnly" title="Keep the chord on screen after you let go"><input type="checkbox" id="liveHoldCb"> hold</label>
         <button class="linkbtn" id="liveClear" style="margin-left:auto">clear</button>
@@ -498,7 +500,7 @@ function staffSVG(clef, notes, opts={}){
     if(n.click) s += `<rect x="${cx-S}" y="${cy-S*0.7}" width="${2*S}" height="${1.4*S}" fill="transparent"/>`;
     s += '</g>';
     if(opts.labels && n.label){
-      s += `<text x="${cx}" y="${H+12}" text-anchor="middle" font-size="15" font-weight="600" fill="${fill}" style="font-family:Pixelify Sans,serif">${n.label}</text>`;
+      s += `<text x="${cx}" y="${H+12}" text-anchor="middle" font-size="15" font-weight="600" fill="${fill}" style="font-family:VT323,serif">${n.label}</text>`;
     }
   });
   if(opts.marker!=null){
@@ -1030,7 +1032,7 @@ function drawTouchPiano(){
   for(let i=0;i<7;i++){
     const m = 12*(tpOct+1) + 12*Math.floor(i/7) + SEMI[i%7];
     s+=`<rect class="w" data-m="${m}" x="${i*W+1}" y="0" width="${W-2}" height="${H}" rx="3"/>`;
-    if(i%7===0) s+=`<text x="${i*W+W/2}" y="${H-10}" text-anchor="middle" font-size="11" fill="#888" style="font-family:Pixelify Sans,monospace" pointer-events="none">C${tpOct+Math.floor(i/7)}</text>`;
+    if(i%7===0) s+=`<text x="${i*W+W/2}" y="${H-10}" text-anchor="middle" font-size="11" fill="#888" style="font-family:VT323,monospace" pointer-events="none">C${tpOct+Math.floor(i/7)}</text>`;
   }
   for(let i=0;i<6;i++){
     if(i===2) continue;
@@ -1394,9 +1396,9 @@ function wheelHTML(){ if(!wheelSrc){ const bin=atob(WHEEL_B64), u=new Uint8Array
 function loadTheory(mode){
   if(theoryMode===mode) return; theoryMode=mode;
   const RS=getComputedStyle(document.documentElement), HI=RS.getPropertyValue('--hi').trim(), HIM=RS.getPropertyValue('--muted').trim(), HIL=RS.getPropertyValue('--line').trim();
-  const head = `<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;500;600;700&family=DotGothic16&display=swap" rel="stylesheet">
-<style>:root,:root[data-theme]{--display:'Pixelify Sans',monospace !important;--body:'Pixelify Sans',monospace !important;--mono:'Pixelify Sans',monospace !important}
-.tabs,.top h1{display:none !important}${pagesThemed ? `:root,:root[data-theme]{--bg:#000 !important;--surface:#000 !important;--ink:${HI} !important;--muted:${HIM} !important;--line:${HIL} !important;--accent:${HI} !important;--accent-ink:#000 !important;--good-bg:#0f2a1c !important;--bad-bg:#2a1010 !important;--staff:#3A3733 !important;--note:#1C1B19 !important}.card,.btn,details.settings,.seg,.tabs,.fb,.feedback{border-radius:0 !important}.staffsvg{background:#fffdf8;color:#1C1B19}` : ''}.zone text{font:400 15px 'DotGothic16',monospace !important}.hub .h2{font-family:'DotGothic16',monospace !important;font-weight:400 !important}.app{max-width:640px}html,body{background:transparent !important}</style></head>`;
+  const head = `<link href="https://fonts.googleapis.com/css2?family=VT323&family=DotGothic16&display=swap" rel="stylesheet">
+<style>:root,:root[data-theme]{--display:'VT323',monospace !important;--body:'VT323',monospace !important;--mono:'VT323',monospace !important}
+html{font-size-adjust:.56;font-synthesis:none}.zone text,.hub .h2{font-size-adjust:none}.tabs,.top h1{display:none !important}${pagesThemed ? `:root,:root[data-theme]{--bg:#000 !important;--surface:#000 !important;--ink:${HI} !important;--muted:${HIM} !important;--line:${HIL} !important;--accent:${HI} !important;--accent-ink:#000 !important;--good-bg:#0f2a1c !important;--bad-bg:#2a1010 !important;--staff:#3A3733 !important;--note:#1C1B19 !important}.card,.btn,details.settings,.seg,.tabs,.fb,.feedback{border-radius:0 !important}.staffsvg{background:#fffdf8;color:#1C1B19}` : ''}.zone text{font:400 15px 'DotGothic16',monospace !important}.hub .h2{font-family:'DotGothic16',monospace !important;font-weight:400 !important}.app{max-width:640px}html,body{background:transparent !important}</style></head>`;
   const tail = `<script>(function(){var b=document.getElementById('tab-${mode}');if(b&&b.getAttribute('aria-selected')!=='true')b.click();
 function h(){try{parent.postMessage({theoryH:document.documentElement.scrollHeight},'*')}catch(e){}}
 try{new ResizeObserver(h).observe(document.body)}catch(e){};setTimeout(h,50);setTimeout(h,600);})();<\/script>`;
