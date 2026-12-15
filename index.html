@@ -79,6 +79,7 @@
   #tpQ{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;
     font:64px DotGothic16,monospace;color:var(--hi);opacity:.38;letter-spacing:.02em;white-space:nowrap;
     text-shadow:0 0 18px color-mix(in srgb,var(--hi) 60%,transparent);font-size-adjust:none}
+  body:not(.roll) #tpQ{display:none}
   body.roll #tpQ{left:64px;align-items:flex-start;padding-top:10px;font-size:56px}
   #tpQ.pop{animation:tpqPop .5s steps(5)}
   #tpLbl.flash{animation:tpqPop .35s steps(4)}
@@ -1161,23 +1162,32 @@ function tpShift(d){
   const l=document.getElementById('tpLbl'); l.classList.remove('flash'); void l.offsetWidth; l.classList.add('flash');
 }
 (function(){
-  // a quick flick along the keyboard moves it an octave (content follows the finger: flick left = higher);
-  // slower drags still glide from key to key
-  const swipe = new Map();
+  // two fingers sliding together move the keyboard an octave (content follows the fingers:
+  // slide left = higher on the keys, slide down = higher on the roll); one finger still plays and glides
+  const pts = new Map(); let swiped = false;
   const bind = (svg, axis) => {
-    svg.addEventListener('pointerdown', e=>{ try{ svg.setPointerCapture(e.pointerId); }catch(_){} swipe.set(e.pointerId,{x:e.clientX,y:e.clientY,t:performance.now(),done:false}); tpPress(e); });
+    svg.addEventListener('pointerdown', e=>{
+      try{ svg.setPointerCapture(e.pointerId); }catch(_){}
+      pts.set(e.pointerId,{x:e.clientX,y:e.clientY,cx:e.clientX,cy:e.clientY});
+      if(pts.size===1) swiped=false;
+      if(!swiped) tpPress(e);
+    });
     svg.addEventListener('pointermove', e=>{
-      const s = swipe.get(e.pointerId);
-      if(s && !s.done){
-        const dx=e.clientX-s.x, dy=e.clientY-s.y, dt=performance.now()-s.t, along = axis==='x'?dx:dy, across = axis==='x'?dy:dx;
-        if(Math.abs(along)>70 && dt<260 && Math.abs(along)>2*Math.abs(across)){
-          s.done=true; tpRelease(e); tpShift(axis==='x' ? (along<0?1:-1) : (along>0?1:-1)); return;
+      const p = pts.get(e.pointerId); if(!p) return;
+      p.cx=e.clientX; p.cy=e.clientY;
+      if(pts.size>=2 && !swiped){
+        const ds=[...pts.values()].map(q=>axis==='x'?q.cx-q.x:q.cy-q.y);
+        const same = ds.every(d=>d>0) || ds.every(d=>d<0);
+        if(same && Math.min(...ds.map(Math.abs))>40){
+          swiped=true; const along=ds[0];
+          tpShift(axis==='x' ? (along<0?1:-1) : (along>0?1:-1));   // tpShift releases held notes
+          return;
         }
       }
-      if(s && s.done) return;
+      if(swiped) return;
       if(tpDown.has(e.pointerId)) tpPress(e);
     });
-    ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>svg.addEventListener(ev, e=>{ swipe.delete(e.pointerId); tpRelease(e); }));
+    ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>svg.addEventListener(ev, e=>{ pts.delete(e.pointerId); tpRelease(e); }));
   };
   bind(document.getElementById('tpSvg'), 'x');
   bind(document.getElementById('tpKeys'), 'y');
