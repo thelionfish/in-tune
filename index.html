@@ -1053,20 +1053,22 @@ if(TOUCH) document.body.classList.add('touch');
 syncMob();
 let tpOct = store.get('tpOct', 4);            // one octave, C{tpOct}–B{tpOct}
 const tpDown = new Map();                     // pointerId -> midi
+const tpOcts = () => /^#?chords$/.test(location.hash) ? 2 : 1;   // chords need room for voicings
 function drawTouchPiano(){
-  const W=60, H=150, svg=document.getElementById('tpSvg'); let s='';
-  for(let i=0;i<7;i++){
+  const n=tpOcts(), W=60, H=150, svg=document.getElementById('tpSvg'); let s='';
+  svg.setAttribute('viewBox', `0 0 ${7*n*W} ${H}`);
+  for(let i=0;i<7*n;i++){
     const m = 12*(tpOct+1) + 12*Math.floor(i/7) + SEMI[i%7];
     s+=`<rect class="w" data-m="${m}" x="${i*W+1}" y="0" width="${W-2}" height="${H}" rx="3"/>`;
     if(i%7===0) s+=`<text x="${i*W+W/2}" y="${H-10}" text-anchor="middle" font-size="11" fill="#888" style="font-family:VT323,monospace" pointer-events="none">C${tpOct+Math.floor(i/7)}</text>`;
   }
-  for(let i=0;i<6;i++){
-    if(i===2) continue;
+  for(let i=0;i<7*n-1;i++){
+    if(i%7===2 || i%7===6) continue;
     const m = 12*(tpOct+1) + 12*Math.floor(i/7) + SEMI[i%7] + 1;
-    s+=`<rect class="b" data-m="${m}" x="${(i+1)*W-17}" y="0" width="34" height="${H*0.6}" rx="2"/>`;
+    s+=`<rect class="b" data-m="${m}" x="${(i+1)*W-(n>1?15:17)}" y="0" width="${n>1?30:34}" height="${H*0.6}" rx="2"/>`;
   }
   svg.innerHTML=s;
-  document.getElementById('tpLbl').textContent = `C${tpOct}-B${tpOct}`;
+  document.getElementById('tpLbl').textContent = `C${tpOct}-B${tpOct+n-1}`;
 }
 function tpKeyAt(e){ const el=document.elementFromPoint(e.clientX,e.clientY); return el && el.dataset && el.dataset.m ? el : null; }
 function tpPress(e){
@@ -1088,7 +1090,7 @@ function tpRelease(e){
   svg.addEventListener('pointermove', e=>{ if(tpDown.has(e.pointerId)) tpPress(e); });   // glide across keys
   ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>svg.addEventListener(ev, tpRelease));
   document.getElementById('tpL').onclick=()=>{ tpOct=Math.max(1,tpOct-1); store.set('tpOct',tpOct); drawTouchPiano(); };
-  document.getElementById('tpR').onclick=()=>{ tpOct=Math.min(6,tpOct+1); store.set('tpOct',tpOct); drawTouchPiano(); };
+  document.getElementById('tpR').onclick=()=>{ tpOct=Math.min(7-tpOcts(),tpOct+1); store.set('tpOct',tpOct); drawTouchPiano(); };
   const t=document.getElementById('touchKb');
   t.checked = store.get('touchKb', TOUCH);
   t.onchange=()=>{ store.set('touchKb', t.checked); syncTouchKb(); };
@@ -1097,6 +1099,7 @@ function tpRelease(e){
 function syncTouchKb(){
   const on = document.getElementById('touchKb').checked && inputMode==='piano' && /^#?(piano|free|chords)$/.test(location.hash);
   document.body.classList.toggle('touchkb', on);
+  if(on){ tpOct=Math.min(tpOct, 7-tpOcts()); drawTouchPiano(); }
   if(on) document.getElementById('exact').checked=false;   // one-octave keyboard: match by note name
 }
 
