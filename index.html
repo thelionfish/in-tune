@@ -63,6 +63,26 @@
   .tp-bar button{background:none;border:1px solid var(--hi);color:var(--hi);font:10px 'Press Start 2P',monospace;padding:6px 12px;touch-action:manipulation}
   #tpSvg .w{fill:#f4f1ea}  #tpSvg .b{fill:#1b1b1b}
   #tpSvg .w.on,#tpSvg .b.on{fill:var(--hi)}
+  .tp-bar{position:relative}
+  .tp-bar .tp-lay{position:absolute;right:4px;padding:6px 8px;font-size:8px}
+  .tp-stage{position:relative}
+  /* producer layout: vertical keys on the left, presses drawn as blocks on a scrolling grid */
+  #tpRoll{display:none;height:252px;gap:0}
+  body.roll #tpSvg{display:none}
+  body.roll #tpRoll{display:flex}
+  body.touchkb.roll .wrap{padding-bottom:330px}
+  #tpKeys{display:block;width:64px;height:100%;flex:none}
+  #tpKeys .w{fill:#f4f1ea} #tpKeys .b{fill:#1b1b1b} #tpKeys .rowb{fill:#2a2a2a}
+  #tpKeys .w.on,#tpKeys .b.on,#tpKeys .rowb.on{fill:var(--hi)}
+  #tpGrid{display:block;flex:1;min-width:0;height:100%}
+  /* the question, floating over the keys */
+  #tpQ{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;
+    font:64px DotGothic16,monospace;color:var(--hi);opacity:.38;letter-spacing:.02em;white-space:nowrap;
+    text-shadow:0 0 18px color-mix(in srgb,var(--hi) 60%,transparent);font-size-adjust:none}
+  body.roll #tpQ{left:64px;align-items:flex-start;padding-top:10px;font-size:56px}
+  #tpQ.pop{animation:tpqPop .5s steps(5)}
+  #tpLbl.flash{animation:tpqPop .35s steps(4)}
+  @keyframes tpqPop{0%{transform:scale(.7);opacity:0}60%{transform:scale(1.08)}100%{transform:none}}
   body.touch.drilling .fade{-webkit-mask-image:none !important;mask-image:none !important}
   @media (max-width:520px){
     .m-title{font-size:18px} .m-cols{gap:12px} .m-head{font-size:10px} .m-item{font-size:8px;padding-left:24px} .m-item.sel::before{left:8px}
@@ -209,8 +229,12 @@
 </head>
 <body class="inmenu">
 <div id="tpiano" aria-label="Touch piano">
-  <div class="tp-bar"><button id="tpL" aria-label="Octave down">&lt;</button><span id="tpLbl">C4-B4</span><button id="tpR" aria-label="Octave up">&gt;</button></div>
-  <svg id="tpSvg" viewBox="0 0 420 150" preserveAspectRatio="none" shape-rendering="crispEdges"></svg>
+  <div class="tp-bar"><button id="tpL" aria-label="Octave down">&lt;</button><span id="tpLbl">C4-B4</span><button id="tpR" aria-label="Octave up">&gt;</button><button id="tpLay" class="tp-lay" aria-label="Switch keyboard layout">ROLL</button></div>
+  <div class="tp-stage">
+    <svg id="tpSvg" viewBox="0 0 420 150" preserveAspectRatio="none" shape-rendering="crispEdges"></svg>
+    <div id="tpRoll"><svg id="tpKeys" viewBox="0 0 64 240" preserveAspectRatio="none" shape-rendering="crispEdges"></svg><canvas id="tpGrid"></canvas></div>
+    <div id="tpQ" aria-hidden="true"></div>
+  </div>
 </div>
 <div id="menu">
   <div class="m-inner">
@@ -715,8 +739,41 @@ function confetti(){
   }
 }
 function reveal(on){ document.body.classList.toggle('reveal', !!on); }
-function holdOn(m){ const pc=m%12; held.add(pc); document.getElementById('cn'+pc)?.classList.add('held'); light(m); drawLines(); liveNoteOn(m); }
-function holdOff(m){ const pc=m%12; held.delete(pc); document.getElementById('cn'+pc)?.classList.remove('held'); drawLines(); liveNoteOff(m); }
+// ---------- piano roll (producer layout) ----------
+const ROLL = {notes:[], on:new Map(), raf:0, pxs:70, beat:0.5};
+function rollNoteOn(m){ const n={m, t0:performance.now()/1000, t1:null}; ROLL.notes.push(n); ROLL.on.set(m,n); if(ROLL.notes.length>200) ROLL.notes.shift(); }
+function rollNoteOff(m){ const n=ROLL.on.get(m); if(n){ n.t1=performance.now()/1000; ROLL.on.delete(m); } }
+function rollStart(){ if(!ROLL.raf) ROLL.raf=requestAnimationFrame(rollFrame); }
+function rollFrame(){
+  ROLL.raf=0;
+  const B=document.body; if(!B.classList.contains('roll') || !B.classList.contains('touchkb')) return;
+  const cv=document.getElementById('tpGrid'), dpr=window.devicePixelRatio||1, w=cv.clientWidth, h=cv.clientHeight;
+  if(!w || !h){ ROLL.raf=requestAnimationFrame(rollFrame); return; }
+  if(cv.width!==Math.round(w*dpr) || cv.height!==Math.round(h*dpr)){ cv.width=Math.round(w*dpr); cv.height=Math.round(h*dpr); }
+  const g=cv.getContext('2d'); g.setTransform(dpr,0,0,dpr,0,0);
+  const now=performance.now()/1000, R=h/12, head=w-10, lo=12*(tpOct+1), hi=css('--hi')||'#39ff14';
+  g.fillStyle='#0b0b0b'; g.fillRect(0,0,w,h);
+  for(let k=0;k<12;k++){ const m=lo+11-k;                                   // row shading: black-key rows darker
+    g.fillStyle=[1,3,6,8,10].includes(m%12)?'#111':'#191919'; g.fillRect(0,k*R,w,R);
+    g.fillStyle='#262626'; g.fillRect(0,k*R+R-1,w,1); }
+  const b=ROLL.beat, first=Math.floor((now-(head/ROLL.pxs))/b);              // beat lines scroll with time; bars every 4
+  for(let i=first;i<=Math.ceil(now/b);i++){ const x=Math.round(head-(now-i*b)*ROLL.pxs)+.5; if(x<0) continue;
+    g.fillStyle = i%4===0 ? '#3a3a3a' : '#222'; g.fillRect(x,0,1,h); }
+  ROLL.notes.forEach(n=>{
+    const k=11-(n.m-lo); if(k<0||k>11) return;
+    const x0=head-(now-n.t0)*ROLL.pxs, x1=head-(now-(n.t1??now))*ROLL.pxs; if(x1<0) return;
+    g.fillStyle=hi; g.globalAlpha = n.t1==null ? 1 : .8; g.fillRect(Math.max(0,x0), k*R+2, Math.max(4,x1-x0), R-4);
+    g.globalAlpha=1; g.fillStyle='rgba(0,0,0,.35)'; g.fillRect(Math.max(0,x0), k*R+2, 2, R-4);
+  });
+  g.fillStyle=hi; g.globalAlpha=.6; g.fillRect(head,0,1.5,h); g.globalAlpha=1;   // playhead
+  ROLL.raf=requestAnimationFrame(rollFrame);
+}
+function tpQuestion(txt){
+  const q=document.getElementById('tpQ'); if(!q || q.textContent===txt) return;
+  q.textContent=txt; q.classList.remove('pop'); if(txt){ void q.offsetWidth; q.classList.add('pop'); }
+}
+function holdOn(m){ rollNoteOn(m); const pc=m%12; held.add(pc); document.getElementById('cn'+pc)?.classList.add('held'); light(m); drawLines(); liveNoteOn(m); }
+function holdOff(m){ rollNoteOff(m); const pc=m%12; held.delete(pc); document.getElementById('cn'+pc)?.classList.remove('held'); drawLines(); liveNoteOff(m); }
 
 // ---------- voice input ----------
 // ACF2+-style autocorrelation pitch detector
@@ -1053,8 +1110,21 @@ if(TOUCH) document.body.classList.add('touch');
 syncMob();
 let tpOct = store.get('tpOct', 4);            // one octave, C{tpOct}–B{tpOct}
 const tpDown = new Map();                     // pointerId -> midi
-const tpOcts = () => /^#?chords$/.test(location.hash) ? 2 : 1;   // chords need room for voicings
-function drawTouchPiano(){
+const tpOcts = () => 1;                       // one octave; swipe or ‹ › to move it
+let tpRollOn = store.get('tpRoll', false);
+function drawTouchPiano(){ drawRollKeys(); drawKeysH(); }
+function drawRollKeys(){
+  // 12 equal rows, highest note on top, like a DAW piano roll
+  const H=240, R=H/12, svg=document.getElementById('tpKeys'); let s='';
+  for(let k=0;k<12;k++){
+    const m = 12*(tpOct+1) + (11-k), y = k*R, blk = [1,3,6,8,10].includes(m%12);
+    s+=`<rect class="${blk?'rowb':'w'}" data-m="${m}" x="0" y="${y+0.5}" width="64" height="${R-1}"/>`;
+    if(blk) s+=`<rect class="b" data-m="${m}" x="0" y="${y+0.5}" width="40" height="${R-1}"/>`;
+    if(m%12===0) s+=`<text x="60" y="${y+R-6}" text-anchor="end" font-size="11" fill="#888" style="font-family:VT323,monospace" pointer-events="none">C${tpOct}</text>`;
+  }
+  svg.innerHTML=s;
+}
+function drawKeysH(){
   const n=tpOcts(), W=60, H=150, svg=document.getElementById('tpSvg'); let s='';
   svg.setAttribute('viewBox', `0 0 ${7*n*W} ${H}`);
   for(let i=0;i<7*n;i++){
@@ -1075,22 +1145,48 @@ function tpPress(e){
   const k=tpKeyAt(e); if(!k) return; e.preventDefault();
   const m=+k.dataset.m; if(tpDown.get(e.pointerId)===m) return;
   tpRelease(e);
-  tpDown.set(e.pointerId,m); k.classList.add('on'); vel.v=null;
+  tpDown.set(e.pointerId,m); document.querySelectorAll(`#tpiano [data-m="${m}"]`).forEach(x=>x.classList.add('on')); vel.v=null;
   try{ ac = ac || new (window.AudioContext||window.webkitAudioContext)(); ac.resume(); }catch(_){}
   holdOn(m); onMidi(m);
 }
 function tpRelease(e){
   const m=tpDown.get(e.pointerId); if(m==null) return;
   tpDown.delete(e.pointerId); holdOff(m);
-  document.querySelector(`#tpSvg [data-m="${m}"]`)?.classList.remove('on');
+  document.querySelectorAll(`#tpiano [data-m="${m}"]`).forEach(x=>x.classList.remove('on'));
+}
+function tpShift(d){
+  const o = Math.max(1, Math.min(6, tpOct+d)); if(o===tpOct) return;
+  [...tpDown.keys()].forEach(id=>tpRelease({pointerId:id}));
+  tpOct=o; store.set('tpOct',tpOct); drawTouchPiano();
+  const l=document.getElementById('tpLbl'); l.classList.remove('flash'); void l.offsetWidth; l.classList.add('flash');
 }
 (function(){
-  const svg=document.getElementById('tpSvg');
-  svg.addEventListener('pointerdown', e=>{ svg.setPointerCapture?.(e.pointerId); tpPress(e); });
-  svg.addEventListener('pointermove', e=>{ if(tpDown.has(e.pointerId)) tpPress(e); });   // glide across keys
-  ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>svg.addEventListener(ev, tpRelease));
-  document.getElementById('tpL').onclick=()=>{ tpOct=Math.max(1,tpOct-1); store.set('tpOct',tpOct); drawTouchPiano(); };
-  document.getElementById('tpR').onclick=()=>{ tpOct=Math.min(7-tpOcts(),tpOct+1); store.set('tpOct',tpOct); drawTouchPiano(); };
+  // a quick flick along the keyboard moves it an octave (content follows the finger: flick left = higher);
+  // slower drags still glide from key to key
+  const swipe = new Map();
+  const bind = (svg, axis) => {
+    svg.addEventListener('pointerdown', e=>{ try{ svg.setPointerCapture(e.pointerId); }catch(_){} swipe.set(e.pointerId,{x:e.clientX,y:e.clientY,t:performance.now(),done:false}); tpPress(e); });
+    svg.addEventListener('pointermove', e=>{
+      const s = swipe.get(e.pointerId);
+      if(s && !s.done){
+        const dx=e.clientX-s.x, dy=e.clientY-s.y, dt=performance.now()-s.t, along = axis==='x'?dx:dy, across = axis==='x'?dy:dx;
+        if(Math.abs(along)>70 && dt<260 && Math.abs(along)>2*Math.abs(across)){
+          s.done=true; tpRelease(e); tpShift(axis==='x' ? (along<0?1:-1) : (along>0?1:-1)); return;
+        }
+      }
+      if(s && s.done) return;
+      if(tpDown.has(e.pointerId)) tpPress(e);
+    });
+    ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>svg.addEventListener(ev, e=>{ swipe.delete(e.pointerId); tpRelease(e); }));
+  };
+  bind(document.getElementById('tpSvg'), 'x');
+  bind(document.getElementById('tpKeys'), 'y');
+  document.getElementById('tpL').onclick=()=>tpShift(-1);
+  document.getElementById('tpR').onclick=()=>tpShift(1);
+  const lay=document.getElementById('tpLay');
+  const syncLay=()=>{ document.body.classList.toggle('roll', tpRollOn); lay.textContent = tpRollOn ? 'KEYS' : 'ROLL'; if(tpRollOn) rollStart(); };
+  lay.onclick=()=>{ tpRollOn=!tpRollOn; store.set('tpRoll',tpRollOn); syncLay(); };
+  syncLay();
   const t=document.getElementById('touchKb');
   t.checked = store.get('touchKb', TOUCH);
   t.onchange=()=>{ store.set('touchKb', t.checked); syncTouchKb(); };
@@ -1099,7 +1195,7 @@ function tpRelease(e){
 function syncTouchKb(){
   const on = document.getElementById('touchKb').checked && inputMode==='piano' && /^#?(piano|free|chords)$/.test(location.hash);
   document.body.classList.toggle('touchkb', on);
-  if(on){ tpOct=Math.min(tpOct, 7-tpOcts()); drawTouchPiano(); }
+  if(on){ tpOct=Math.min(tpOct, 6); drawTouchPiano(); if(tpRollOn) rollStart(); }
   if(on) document.getElementById('exact').checked=false;   // one-octave keyboard: match by note name
 }
 
@@ -1372,7 +1468,7 @@ function drawLive(){
     const lab = liveLabel(sp), iv = k ? ' <i>'+ivName(sp.m-sps[0].m)+'</i>' : ' <i>bass</i>';
     return `<span>${spNameO(sp)}${lab?' <b>'+lab+'</b>':''}${cur.length>1?iv:''}</span>`;
   }).join('') : '';
-  if(revOn()) revReadout(ch, cur);
+  if(revOn()) revReadout(ch, cur); else tpQuestion('');
   // staff
   const W = STAFF_W, meas = measureLayout(1, W-BRACE_W);
   let notes=[];
@@ -1474,6 +1570,7 @@ function revReadout(ch, cur){
   if(!rev.target) return revNew();
   const tg = rev.target;
   document.getElementById('cSym').textContent = chordSymbol(tg).replace(/\/.*$/,'');
+  tpQuestion(chordSymbol(tg).replace(/\/.*$/,''));
   document.getElementById('cRn').innerHTML = chordLvl==='all' ? '' : romanNumeral({...tg, bassDeg:1});
   document.getElementById('cName').textContent = tg.nm + (rev.locked ? '' : ' · play it in any voicing');
   const hint = document.getElementById('revHint');
@@ -1583,6 +1680,7 @@ window.addEventListener('message', e=>{ if(e.data && e.data.theoryH) document.ge
 const VIEWS = {piano:'PIANO', voice:'VOICE', free:'FREE PLAY', keys:'KEY SIGNATURES', intervals:'INTERVALS', modes:'MODES', chords:'CHORDS'};
 function route(){
   const v = VIEWS[location.hash.slice(1)] ? location.hash.slice(1) : 'menu';
+  tpQuestion('');
   const B = document.body;
   B.classList.toggle('inmenu', v==='menu');
   const live = v==='free' || v==='chords';
