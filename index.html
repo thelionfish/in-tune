@@ -87,6 +87,28 @@
   #cRn sup{font-size:.5em}
   #cRn .fig{display:inline-flex;flex-direction:column;font-size:.42em;line-height:1;vertical-align:.55em;margin-left:1px}
   #cName{grid-column:1/-1;font-size:14px;color:var(--muted)}
+  /* chords: reverse mode */
+  .revOnly{display:none !important}
+  body.rev:not(.live-free) .revOnly{display:flex !important}
+  body.rev:not(.live-free) #chordLvl.revOnly{display:inline-flex !important}
+  #revBar{gap:16px;align-items:baseline;font-size:14px;color:var(--muted);margin:2px 2px 8px;flex-wrap:wrap}
+  #revBar b{color:var(--ink);font-size:18px}
+  .revMult{color:var(--ok);font-weight:600}
+  #revHint{font-size:14px;color:var(--muted);margin:-4px 2px 10px;min-height:20px}
+  #chordRead{position:relative}
+  body.rev #cSym{color:var(--hi,var(--ink))}
+  body.rev.revok #cSym{color:var(--ok)}
+  body.rev.revbad #chordRead{animation:revShake .3s steps(6)}
+  @keyframes revShake{0%,100%{transform:none}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+  #revFx{position:absolute;inset:0;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center}
+  #revFx:not(:empty){background:color-mix(in srgb,var(--bg) 88%,transparent);animation:revFade 1.9s steps(10) forwards}
+  @keyframes revFade{0%,80%{opacity:1}100%{opacity:0}}
+  #revFx .pts{font:400 34px 'Press Start 2P',monospace;color:var(--ok);text-shadow:0 2px 0 rgba(0,0,0,.25);animation:revPop .9s steps(8) forwards}
+  #revFx .pts.big{font-size:42px;color:var(--hi,var(--ok))}
+  #revFx .tags{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;animation:revPop .9s steps(8) .1s both}
+  #revFx .tags span{font-size:14px;padding:2px 8px;border:1px solid var(--ok);color:var(--ok);background:var(--bg)}
+  #revFx i{position:absolute;width:6px;height:6px;left:50%;top:50%}
+  @keyframes revPop{0%{transform:scale(.4);opacity:0}30%{transform:scale(1.15);opacity:1}55%{transform:scale(1)}85%{opacity:1}100%{opacity:0;transform:translateY(-14px)}}
   #cInt{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px;margin:0 2px 10px;min-height:20px}
   #cInt i{font-style:normal;color:var(--muted);font-size:12px} #cInt b{font-weight:600;color:var(--ink)}
   body.live-free #cRn, body.live-free .chordsOnly{display:none !important}
@@ -307,10 +329,14 @@
         <label class="small">Key</label>
         <select id="liveKey" style="font:500 13px VT323;padding:6px 8px;border-radius:10px;border:1px solid var(--line);background:var(--paper);color:var(--ink)"></select>
         <div class="seg" id="liveTon"><button data-v="maj">Major</button><button data-v="min">Minor</button></div>
+        <div class="seg chordsOnly" id="chordMode"><button data-v="explore">Explore</button><button data-v="reverse">Reverse</button></div>
+        <div class="seg revOnly" id="chordLvl"><button data-v="tri">Triads</button><button data-v="sev">+ 7ths</button><button data-v="all">All</button></div>
         <label class="small chordsOnly" title="Keep the chord on screen after you let go"><input type="checkbox" id="liveHoldCb"> hold</label>
         <button class="linkbtn" id="liveClear" style="margin-left:auto">clear</button>
       </div>
-      <div id="chordRead"><div id="cSym">–</div><div id="cRn"></div><div id="cName"></div></div>
+      <div id="revBar" class="revOnly"><span><b id="revPts">0</b> pts</span><span>streak <b id="revStreak">0</b></span><span>best <b id="revBest">0</b></span><span class="revMult" id="revMult"></span><button class="linkbtn" id="revSkip" style="margin-left:auto">skip</button></div>
+      <div id="chordRead"><div id="cSym">–</div><div id="cRn"></div><div id="cName"></div><div id="revFx" aria-live="polite"></div></div>
+      <div id="revHint" class="revOnly"></div>
       <div id="cInt"></div>
       <div class="staffwrap grand" id="liveStaff"></div>
       <div class="kbd" id="liveKbd"></div>
@@ -1281,6 +1307,7 @@ function liveNoteOn(m){
 function liveNoteOff(m){
   if(!isLive()) return;
   liveDown.delete(m);
+  if(revOn() && liveDown.size===0) revRelease();
   if(!freeMode() && !liveHold) shown.delete(m);
   drawLive();
 }
@@ -1342,6 +1369,7 @@ function drawLive(){
     const lab = liveLabel(sp), iv = k ? ' <i>'+ivName(sp.m-sps[0].m)+'</i>' : ' <i>bass</i>';
     return `<span>${spNameO(sp)}${lab?' <b>'+lab+'</b>':''}${cur.length>1?iv:''}</span>`;
   }).join('') : '';
+  if(revOn()) revReadout(ch, cur);
   // staff
   const W = STAFF_W, meas = measureLayout(1, W-BRACE_W);
   let notes=[];
@@ -1381,12 +1409,155 @@ function tone(mm){
   hold.onchange = ()=>{ liveHold = hold.checked; store.set('liveHold', liveHold); if(!liveHold){ shown = new Set(liveDown); drawLive(); } };
   const ks = document.getElementById('liveKey');
   ks.innerHTML = document.getElementById('keySel').innerHTML;
-  ks.onchange = ()=>{ keySig=+ks.value; store.set('keySig',keySig); const d=document.getElementById('keySel'); d.value=ks.value; renderAnswers(); setTimeout(optsSummary,0); drawLive(); };
+  ks.onchange = ()=>{ keySig=+ks.value; store.set('keySig',keySig); const d=document.getElementById('keySel'); d.value=ks.value; renderAnswers(); setTimeout(optsSummary,0); if(revOn()) rev.target=null; drawLive(); };
   const ts = document.getElementById('liveTon');
   const sync = ()=>ts.querySelectorAll('button').forEach(b=>b.classList.toggle('on', b.dataset.v===tonality));
   sync();
-  ts.addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) return; tonality=b.dataset.v; store.set('tonality',tonality); sync(); drawLive(); });
+  ts.addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) return; tonality=b.dataset.v; store.set('tonality',tonality); sync(); if(revOn()) rev.target=null; drawLive(); });
   document.getElementById('liveMidiBtn').onclick = connectMidi;
+})();
+
+// ---------- CHORDS: reverse mode (play the requested chord, score points) ----------
+let chordMode = store.get('chordMode','explore'), chordLvl = store.get('chordLvl','tri');
+let rev = {target:null, pcs:null, t0:0, locked:false, missed:false, last:''};
+let revPts = store.get('revPts',0), revStreak = 0, revBest = store.get('revBest',0);
+const revOn = () => chordMode==='reverse' && isLive() && !freeMode();
+const TRI_Q = ['','m','°','+'];
+function revNew(){
+  // diatonic chords of the current key for Triads / + 7ths; any root and chord for All
+  const ti = tonicLetterIdx();
+  let tries = 0, ch = null;
+  while(!ch && tries++ < 60){
+    let pcs;
+    if(chordLvl==='all'){
+      const tpl = CHORD_T[Math.floor(Math.random()*CHORD_T.length)], r = Math.floor(Math.random()*12);
+      pcs = tpl[2].map(x=>mod12(r+x[0]));
+    } else {
+      const deg = Math.floor(Math.random()*7), n = (chordLvl==='sev' && Math.random()<.6) ? 4 : 3;
+      pcs = []; for(let k=0;k<n;k++){ let li=(ti+deg+2*k)%7, pc=keyPc(li);
+        if(tonality==='min' && deg===4 && k===1) pc=mod12(pc+1);           // harmonic minor: major V / V7
+        pcs.push(pc); }
+    }
+    const root = pcs[0], ms = pcs.map(pc=>48+root+mod12(pc-root));
+    const c = detectChord([...new Set(ms)].sort((a,b)=>a-b));
+    if(!c || c.no5 || c.root!==root) continue;
+    if(chordLvl==='tri' && !TRI_Q.includes(c.sym)) continue;
+    const key = c.sym+'@'+c.root; if(key===rev.last) continue;
+    ch = c; rev.last = key;
+  }
+  rev.target = ch; rev.pcs = new Set(ch.tones.map(x=>mod12(ch.root+x[0])));
+  clearTimeout(rev.timer); rev.t0 = performance.now(); rev.locked = false; rev.missed = false;
+  document.body.classList.remove('revok','revbad');
+  shown.clear(); drawLive();
+}
+function revVoicing(ms){
+  const tg = rev.target, pcs = new Set(ms.map(mod12));
+  const five = mod12(tg.root+7), need = [...rev.pcs];
+  const exact = pcs.size===rev.pcs.size && need.every(p=>pcs.has(p));
+  const shell = !exact && tg.tones.length>=4 && rev.pcs.has(five) && !pcs.has(five) && pcs.size===rev.pcs.size-1 && need.every(p=>p===five || pcs.has(p));
+  if(!exact && !shell) return null;
+  const bonus = [], bass = mod12(ms[0]), span = ms[ms.length-1]-ms[0];
+  if(bass!==tg.root){ const dg = tg.tones.find(x=>mod12(tg.root+x[0])===bass)[1];
+    bonus.push([({3:'1st',5:'2nd',7:'3rd'}[dg]||'') + ' inversion', dg===3?40:dg===5?50:60]); }
+  if(span>12) bonus.push(['open voicing', 50]);
+  if(span>=24) bonus.push(['two hands', 30]);
+  if(ms.length>pcs.size) bonus.push(['doubling', 20]);
+  if(shell) bonus.push(['shell voicing', 40]);
+  const sec = (performance.now()-rev.t0)/1000 - (liveDown.size ? 0.22 : 0.9);
+  if(sec<2.5 && !rev.missed) bonus.push(['lightning', 40]); else if(sec<5 && !rev.missed) bonus.push(['quick', 20]);
+  return bonus;
+}
+function revReadout(ch, cur){
+  if(!rev.target) return revNew();
+  const tg = rev.target;
+  document.getElementById('cSym').textContent = chordSymbol(tg).replace(/\/.*$/,'');
+  document.getElementById('cRn').innerHTML = chordLvl==='all' ? '' : romanNumeral({...tg, bassDeg:1});
+  document.getElementById('cName').textContent = tg.nm + (rev.locked ? '' : ' · play it in any voicing');
+  const hint = document.getElementById('revHint');
+  if(rev.locked) return;
+  hint.textContent = !cur.length ? 'Inversions, open voicings, doublings and speed earn bonus points.'
+    : 'You\'re playing: ' + (ch ? chordSymbol(ch) : cur.length===2 ? INT_N[mod12(cur[1]-cur[0])][1] : spellAll(cur,null).map(spName).join(' '));
+  // wait for the voicing to settle: MIDI chords land within a few ms, clicked notes are added one by one
+  clearTimeout(rev.timer);
+  if(cur.length>=rev.pcs.size-1){
+    const key = cur.join(',');
+    rev.timer = setTimeout(()=>{
+      const now = [...shown].sort((a,b)=>a-b);
+      if(rev.locked || now.join(',')!==key) return;
+      const b = revVoicing(now); if(b) revWin(b);
+    }, liveDown.size ? 220 : 900);
+  }
+}
+function revRelease(){
+  if(rev.locked || !rev.target) return;
+  const cur = [...shown].sort((a,b)=>a-b);
+  if(cur.length<3) return;
+  rev.missed = true; revStreak = 0; revStats();
+  const B = document.body; B.classList.remove('revbad'); void B.offsetWidth; B.classList.add('revbad');
+  revBuzz();
+}
+function revWin(bonus){
+  rev.locked = true; revStreak++; revBest = Math.max(revBest, revStreak);
+  const mult = 1 + Math.min(revStreak-1, 9)*0.1;
+  const base = rev.missed ? 50 : 100, extra = bonus.reduce((a,b)=>a+b[1],0);
+  const pts = Math.round((base+extra)*mult);
+  revPts += pts; store.set('revPts',revPts); store.set('revBest',revBest); revStats();
+  document.body.classList.add('revok');
+  document.getElementById('revHint').textContent = 'You played: ' + chordSymbol(detectChord([...shown].sort((a,b)=>a-b)) || rev.target);
+  const fx = document.getElementById('revFx'), big = bonus.length>=2;
+  fx.innerHTML = `<div class="pts${big?' big':''}">+${pts}</div>` + (bonus.length ? `<div class="tags">${bonus.map(b=>`<span>${b[0].toUpperCase()} +${b[1]}</span>`).join('')}</div>` : '');
+  if(bonus.length) revConfetti(fx, big ? 40 : 18);
+  revFanfare(bonus.length);
+  setTimeout(()=>{ fx.innerHTML=''; revNew(); }, bonus.length ? 1900 : 1100);
+}
+function revStats(){
+  document.getElementById('revPts').textContent = revPts;
+  document.getElementById('revStreak').textContent = revStreak;
+  document.getElementById('revBest').textContent = revBest;
+  const m = 1 + Math.min(Math.max(revStreak,1)-1, 9)*0.1;
+  document.getElementById('revMult').textContent = revStreak>1 ? '×'+m.toFixed(1) : '';
+}
+function revConfetti(host, n){
+  const cols=[css('--ok'),css('--hi'),'#ffd23f','#ff3cac','#2bd2ff'].filter(Boolean);
+  for(let i=0;i<n;i++){
+    const e=document.createElement('i'); e.style.background=cols[i%cols.length];
+    const a=Math.random()*Math.PI*2, d=50+Math.random()*120, steps=10;
+    host.appendChild(e);
+    for(let k=1;k<=steps;k++) setTimeout(()=>{ const f=k/steps;
+      e.style.transform=`translate(${(Math.cos(a)*d*Math.sqrt(f)).toFixed(0)}px,${(Math.sin(a)*d*Math.sqrt(f)*.6+f*f*40).toFixed(0)}px)`;
+      e.style.opacity=(1-f*f).toFixed(2); }, k*60+i*8);
+  }
+}
+function revSynth(notes, type, vol){
+  if(!document.getElementById('sound').checked) return;
+  try{ ac = ac || new (window.AudioContext||window.webkitAudioContext)(); ac.resume();
+    notes.forEach(([m,at,dur])=>{ const t=ac.currentTime+at, o=ac.createOscillator(), g=ac.createGain();
+      o.type=type; o.frequency.value=440*Math.pow(2,(m-69)/12); o.connect(g); g.connect(ac.destination);
+      g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(vol,t+0.01); g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+      o.start(t); o.stop(t+dur+0.05); });
+  }catch(e){}
+}
+function revFanfare(nb){
+  const r = 72 + mod12(rev.target.root);
+  if(!nb) return revSynth([[r,0.05,.25],[r+7,0.13,.35]], 'square', .05);
+  const run = [[r,0,.12],[r+4,.09,.12],[r+7,.18,.12],[r+12,.27,.5]];
+  if(nb>=2) run.push([r+16,.45,.12],[r+19,.54,.12],[r+24,.63,.8],[r+12,.63,.8],[r+7,.63,.8]);
+  revSynth(run, 'square', .05);
+}
+function revBuzz(){ revSynth([[40,0,.18],[39,.12,.25]], 'sawtooth', .04); }
+function syncChordMode(){
+  document.body.classList.toggle('rev', chordMode==='reverse');
+  document.querySelectorAll('#chordMode button').forEach(b=>b.classList.toggle('on', b.dataset.v===chordMode));
+  document.querySelectorAll('#chordLvl button').forEach(b=>b.classList.toggle('on', b.dataset.v===chordLvl));
+  document.getElementById('revFx').innerHTML=''; document.getElementById('cRn').innerHTML='';
+}
+(function(){
+  document.getElementById('chordMode').addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) return;
+    chordMode=b.dataset.v; store.set('chordMode',chordMode); syncChordMode(); rev.target=null; shown.clear(); drawLive(); });
+  document.getElementById('chordLvl').addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) return;
+    chordLvl=b.dataset.v; store.set('chordLvl',chordLvl); syncChordMode(); revStreak=0; revStats(); revNew(); });
+  document.getElementById('revSkip').onclick = ()=>{ revStreak=0; revStats(); revNew(); };
+  syncChordMode(); revStats();
 })();
 
 // ---------- views: menu / piano / voice / keys / intervals ----------
