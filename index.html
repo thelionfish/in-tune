@@ -65,6 +65,17 @@
   @media (max-width:520px){
     .m-title{font-size:18px} .m-cols{gap:12px} .m-head{font-size:10px} .m-item{font-size:8px;padding-left:24px} .m-item.sel::before{left:8px}
     .m-sep{font-size:20px} .wrap{padding:14px 10px 40px}
+    /* keep both menu columns on screen */
+    #menu .m-inner{padding:16px 6px;width:100%;max-width:420px;box-sizing:border-box}
+    #menu .m-title{padding:0 10px;margin-bottom:36px}
+    #menu .m-cols{gap:4px}
+    #menu .m-col{flex:1 1 0;min-width:0}
+    #menu .m-head{font-size:9px}
+    #menu .m-sep{font-size:16px}
+    #menu .m-item{padding:2px 12px;font-size:8px;letter-spacing:0;width:100%;box-sizing:border-box}
+    #menu .m-item span{padding:5px 4px}
+    #menu .m-item.sel::before{left:0}
+    #menu .m-theme{font-size:9px;letter-spacing:0}
   }
   .hidden{display:none}
   body.live .tabs{display:none}
