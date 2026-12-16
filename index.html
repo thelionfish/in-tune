@@ -752,16 +752,16 @@ function rollFrame(){
   if(!w || !h){ ROLL.raf=requestAnimationFrame(rollFrame); return; }
   if(cv.width!==Math.round(w*dpr) || cv.height!==Math.round(h*dpr)){ cv.width=Math.round(w*dpr); cv.height=Math.round(h*dpr); }
   const g=cv.getContext('2d'); g.setTransform(dpr,0,0,dpr,0,0);
-  const now=performance.now()/1000, R=h/12, head=w-10, lo=12*(tpOct+1), hi=css('--hi')||'#39ff14';
+  const now=performance.now()/1000, R=h/12, head=w-10, hi=css('--hi')||'#39ff14', top=rollPos+11;   // top row = highest visible note
   g.fillStyle='#0b0b0b'; g.fillRect(0,0,w,h);
-  for(let k=0;k<12;k++){ const m=lo+11-k;                                   // row shading: black-key rows darker
-    g.fillStyle=[1,3,6,8,10].includes(m%12)?'#111':'#191919'; g.fillRect(0,k*R,w,R);
-    g.fillStyle='#262626'; g.fillRect(0,k*R+R-1,w,1); }
+  for(let m=Math.floor(rollPos)-1;m<=Math.ceil(top)+1;m++){ const y=(top-m)*R;   // row shading: black-key rows darker
+    g.fillStyle=[1,3,6,8,10].includes(((m%12)+12)%12)?'#111':'#191919'; g.fillRect(0,y,w,R);
+    g.fillStyle='#262626'; g.fillRect(0,y+R-1,w,1); }
   const b=ROLL.beat, first=Math.floor((now-(head/ROLL.pxs))/b);              // beat lines scroll with time; bars every 4
   for(let i=first;i<=Math.ceil(now/b);i++){ const x=Math.round(head-(now-i*b)*ROLL.pxs)+.5; if(x<0) continue;
     g.fillStyle = i%4===0 ? '#3a3a3a' : '#222'; g.fillRect(x,0,1,h); }
   ROLL.notes.forEach(n=>{
-    const k=11-(n.m-lo); if(k<0||k>11) return;
+    const k=top-n.m; if(k<-1||k>12) return;
     const x0=head-(now-n.t0)*ROLL.pxs, x1=head-(now-(n.t1??now))*ROLL.pxs; if(x1<0) return;
     g.fillStyle=hi; g.globalAlpha = n.t1==null ? 1 : .8; g.fillRect(Math.max(0,x0), k*R+2, Math.max(4,x1-x0), R-4);
     g.globalAlpha=1; g.fillStyle='rgba(0,0,0,.35)'; g.fillRect(Math.max(0,x0), k*R+2, 2, R-4);
@@ -1109,37 +1109,71 @@ inputMode = store.get('inputMode','piano');
 const TOUCH = (window.matchMedia && matchMedia('(pointer: coarse)').matches) || ('ontouchstart' in window);
 if(TOUCH) document.body.classList.add('touch');
 syncMob();
-let tpOct = store.get('tpOct', 4);            // one octave, C{tpOct}–B{tpOct}
+// Three octaves are drawn; the window shows one octave and stays put until a two-finger drag.
+// Keys layout: position = first visible white key (C1 = 7). Roll layout: position = lowest visible note.
+const WL = 'CDEFGAB', WR=60, KH=150, RR=20;
+let tpPos  = store.get('tpPos', 7*(store.get('tpOct',4)));       // white-key index, 7..49
+let rollPos = store.get('rollPos', 12*(store.get('tpOct',4)+1)); // midi, 24..96
+let tpSb = 0, rollSb = 0;                                        // first octave / lowest note of the drawn strip
 const tpDown = new Map();                     // pointerId -> midi
-const tpOcts = () => 1;                       // one octave; swipe or ‹ › to move it
 let tpRollOn = store.get('tpRoll', false);
-function drawTouchPiano(){ drawRollKeys(); drawKeysH(); }
-function drawRollKeys(){
-  // 12 equal rows, highest note on top, like a DAW piano roll
-  const H=240, R=H/12, svg=document.getElementById('tpKeys'); let s='';
-  for(let k=0;k<12;k++){
-    const m = 12*(tpOct+1) + (11-k), y = k*R, blk = [1,3,6,8,10].includes(m%12);
-    s+=`<rect class="${blk?'rowb':'w'}" data-m="${m}" x="0" y="${y+0.5}" width="64" height="${R-1}"/>`;
-    if(blk) s+=`<rect class="b" data-m="${m}" x="0" y="${y+0.5}" width="40" height="${R-1}"/>`;
-    if(m%12===0) s+=`<text x="60" y="${y+R-6}" text-anchor="end" font-size="11" fill="#888" style="font-family:VT323,monospace" pointer-events="none">C${tpOct}</text>`;
-  }
-  svg.innerHTML=s;
-}
+const wMidi = wi => 12*(Math.floor(wi/7)+1) + SEMI[wi%7];
+const wName = wi => WL[wi%7] + Math.floor(wi/7);
+const mName = m => SHARP_N[m%12] + (Math.floor(m/12)-1);
+const SHARP_N = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+function drawTouchPiano(){ drawKeysH(); drawRollKeys(); }
 function drawKeysH(){
-  const n=tpOcts(), W=60, H=150, svg=document.getElementById('tpSvg'); let s='';
-  svg.setAttribute('viewBox', `0 0 ${7*n*W} ${H}`);
-  for(let i=0;i<7*n;i++){
-    const m = 12*(tpOct+1) + 12*Math.floor(i/7) + SEMI[i%7];
-    s+=`<rect class="w" data-m="${m}" x="${i*W+1}" y="0" width="${W-2}" height="${H}" rx="3"/>`;
-    if(i%7===0) s+=`<text x="${i*W+W/2}" y="${H-10}" text-anchor="middle" font-size="11" fill="#888" style="font-family:VT323,monospace" pointer-events="none">C${tpOct+Math.floor(i/7)}</text>`;
+  tpSb = Math.max(1, Math.min(5, Math.floor(tpPos/7)-1));
+  const svg=document.getElementById('tpSvg'); let s='';
+  for(let i=0;i<21;i++){
+    const wi=7*tpSb+i, m=wMidi(wi);
+    s+=`<rect class="w" data-m="${m}" x="${i*WR+1}" y="0" width="${WR-2}" height="${KH}" rx="3"/>`;
+    if(i%7===0) s+=`<text x="${i*WR+WR/2}" y="${KH-10}" text-anchor="middle" font-size="11" fill="#888" style="font-family:VT323,monospace" pointer-events="none">C${Math.floor(wi/7)}</text>`;
   }
-  for(let i=0;i<7*n-1;i++){
+  for(let i=0;i<20;i++){
     if(i%7===2 || i%7===6) continue;
-    const m = 12*(tpOct+1) + 12*Math.floor(i/7) + SEMI[i%7] + 1;
-    s+=`<rect class="b" data-m="${m}" x="${(i+1)*W-(n>1?15:17)}" y="0" width="${n>1?30:34}" height="${H*0.6}" rx="2"/>`;
+    const m = wMidi(7*tpSb+i) + 1;
+    s+=`<rect class="b" data-m="${m}" x="${(i+1)*WR-17}" y="0" width="34" height="${KH*0.6}" rx="2"/>`;
   }
-  svg.innerHTML=s;
-  document.getElementById('tpLbl').textContent = `C${tpOct}-B${tpOct+n-1}`;
+  svg.innerHTML=s; tpViewH();
+}
+function tpViewH(){
+  const svg=document.getElementById('tpSvg');
+  svg.setAttribute('viewBox', `${((tpPos-7*tpSb)*WR).toFixed(2)} 0 ${7*WR} ${KH}`);
+  if(!tpRollOn) document.getElementById('tpLbl').textContent = wName(Math.round(tpPos)) + '-' + wName(Math.round(tpPos)+6);
+  markHeld();
+}
+function drawRollKeys(){
+  rollSb = Math.max(24, Math.min(72, Math.round(rollPos)-12));   // 36 rows: rollSb .. rollSb+35, highest on top
+  const svg=document.getElementById('tpKeys'); let s='';
+  for(let k=0;k<36;k++){
+    const m = rollSb+35-k, y = k*RR, blk = [1,3,6,8,10].includes(m%12);
+    s+=`<rect class="${blk?'rowb':'w'}" data-m="${m}" x="0" y="${y+0.5}" width="64" height="${RR-1}"/>`;
+    if(blk) s+=`<rect class="b" data-m="${m}" x="0" y="${y+0.5}" width="40" height="${RR-1}"/>`;
+    if(m%12===0) s+=`<text x="60" y="${y+RR-5}" text-anchor="end" font-size="11" fill="#888" style="font-family:VT323,monospace" pointer-events="none">C${m/12-1}</text>`;
+  }
+  svg.innerHTML=s; tpViewR();
+}
+function tpViewR(){
+  const svg=document.getElementById('tpKeys');
+  svg.setAttribute('viewBox', `0 ${((rollSb+35-(rollPos+11))*RR).toFixed(2)} 64 ${12*RR}`);
+  if(tpRollOn) document.getElementById('tpLbl').textContent = mName(Math.round(rollPos)) + '-' + mName(Math.round(rollPos)+11);
+  markHeld();
+}
+function markHeld(){ tpDown.forEach(m=>document.querySelectorAll(`#tpiano [data-m="${m}"]`).forEach(x=>x.classList.add('on'))); }
+// slide to a snapped position (whole key / whole row), then redraw the strip around it
+function tpSnap(axis, target){
+  const lo = axis==='x' ? 7 : 24, hi = axis==='x' ? 49 : 96;
+  target = Math.max(lo, Math.min(hi, Math.round(target)));
+  const from = axis==='x' ? tpPos : rollPos, t0 = performance.now(), D = 140;
+  const step = now => {
+    const f = Math.min(1, (now-t0)/D), v = from + (target-from)*(1-Math.pow(1-f,3));
+    if(axis==='x'){ tpPos=v; tpViewH(); } else { rollPos=v; tpViewR(); }
+    if(f<1) requestAnimationFrame(step);
+    else if(axis==='x'){ tpPos=target; store.set('tpPos',tpPos); drawKeysH(); }
+    else { rollPos=target; store.set('rollPos',rollPos); drawRollKeys(); }
+  };
+  requestAnimationFrame(step);
 }
 function tpKeyAt(e){ const el=document.elementFromPoint(e.clientX,e.clientY); return el && el.dataset && el.dataset.m ? el : null; }
 function tpPress(e){
@@ -1155,46 +1189,56 @@ function tpRelease(e){
   tpDown.delete(e.pointerId); holdOff(m);
   document.querySelectorAll(`#tpiano [data-m="${m}"]`).forEach(x=>x.classList.remove('on'));
 }
-function tpShift(d){
-  const o = Math.max(1, Math.min(6, tpOct+d)); if(o===tpOct) return;
-  [...tpDown.keys()].forEach(id=>tpRelease({pointerId:id}));
-  tpOct=o; store.set('tpOct',tpOct); drawTouchPiano();
+function tpReleaseAll(){ [...tpDown.keys()].forEach(id=>tpRelease({pointerId:id})); }
+function tpShift(d){    // ‹ › buttons: one octave
+  tpReleaseAll();
+  if(tpRollOn) tpSnap('y', rollPos + 12*d); else tpSnap('x', tpPos + 7*d);
   const l=document.getElementById('tpLbl'); l.classList.remove('flash'); void l.offsetWidth; l.classList.add('flash');
 }
 (function(){
-  // two fingers sliding together move the keyboard an octave (content follows the fingers:
-  // slide left = higher on the keys, slide down = higher on the roll); one finger still plays and glides
-  const pts = new Map(); let swiped = false;
+  // The keys are locked in place; two fingers dragging together scroll them (content follows the fingers),
+  // and on release the keyboard snaps so the edge key is whole. One finger plays and glides as usual.
+  const pts = new Map(); let drag = null;
+  const avg = axis => { const v=[...pts.values()]; return v.reduce((a,q)=>a+(axis==='x'?q.cx:q.cy),0)/v.length; };
   const bind = (svg, axis) => {
     svg.addEventListener('pointerdown', e=>{
       try{ svg.setPointerCapture(e.pointerId); }catch(_){}
       pts.set(e.pointerId,{x:e.clientX,y:e.clientY,cx:e.clientX,cy:e.clientY});
-      if(pts.size===1) swiped=false;
-      if(!swiped) tpPress(e);
+      if(drag){ drag.a0 = avg(axis) ; drag.p0 = axis==='x'?tpPos:rollPos; return; }
+      tpPress(e);
     });
     svg.addEventListener('pointermove', e=>{
       const p = pts.get(e.pointerId); if(!p) return;
       p.cx=e.clientX; p.cy=e.clientY;
-      if(pts.size>=2 && !swiped){
+      if(!drag && pts.size>=2){
         const ds=[...pts.values()].map(q=>axis==='x'?q.cx-q.x:q.cy-q.y);
-        const same = ds.every(d=>d>0) || ds.every(d=>d<0);
-        if(same && Math.min(...ds.map(Math.abs))>40){
-          swiped=true; const along=ds[0];
-          tpShift(axis==='x' ? (along<0?1:-1) : (along>0?1:-1));   // tpShift releases held notes
-          return;
+        if((ds.every(d=>d>0) || ds.every(d=>d<0)) && Math.min(...ds.map(Math.abs))>10){
+          tpReleaseAll();
+          const now=performance.now()/1000; ROLL.notes = ROLL.notes.filter(n=>now-n.t0>0.4);   // the drag's own touches aren't notes
+          drag = {a0:avg(axis), p0:axis==='x'?tpPos:rollPos};
         }
       }
-      if(swiped) return;
+      if(drag){
+        const unit = axis==='x' ? svg.clientWidth/7 : svg.clientHeight/12, d=(avg(axis)-drag.a0)/unit;
+        if(axis==='x'){ tpPos = Math.max(7*tpSb, Math.min(7*tpSb+14, Math.max(7, Math.min(49, drag.p0 - d)))); tpViewH(); }
+        else { rollPos = Math.max(rollSb, Math.min(rollSb+24, Math.max(24, Math.min(96, drag.p0 + d)))); tpViewR(); }
+        return;
+      }
       if(tpDown.has(e.pointerId)) tpPress(e);
     });
-    ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>svg.addEventListener(ev, e=>{ pts.delete(e.pointerId); tpRelease(e); }));
+    ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>svg.addEventListener(ev, e=>{
+      if(!pts.has(e.pointerId)) return;
+      pts.delete(e.pointerId); tpRelease(e);
+      if(drag && pts.size===0){ drag=null; tpSnap(axis, axis==='x'?tpPos:rollPos); }
+      else if(drag){ drag.a0=avg(axis); drag.p0=axis==='x'?tpPos:rollPos; }
+    }));
   };
   bind(document.getElementById('tpSvg'), 'x');
   bind(document.getElementById('tpKeys'), 'y');
   document.getElementById('tpL').onclick=()=>tpShift(-1);
   document.getElementById('tpR').onclick=()=>tpShift(1);
   const lay=document.getElementById('tpLay');
-  const syncLay=()=>{ document.body.classList.toggle('roll', tpRollOn); lay.textContent = tpRollOn ? 'KEYS' : 'ROLL'; if(tpRollOn) rollStart(); };
+  const syncLay=()=>{ document.body.classList.toggle('roll', tpRollOn); lay.textContent = tpRollOn ? 'KEYS' : 'ROLL'; tpViewH(); tpViewR(); if(tpRollOn) rollStart(); };
   lay.onclick=()=>{ tpRollOn=!tpRollOn; store.set('tpRoll',tpRollOn); syncLay(); };
   syncLay();
   const t=document.getElementById('touchKb');
@@ -1205,7 +1249,7 @@ function tpShift(d){
 function syncTouchKb(){
   const on = document.getElementById('touchKb').checked && inputMode==='piano' && /^#?(piano|free|chords)$/.test(location.hash);
   document.body.classList.toggle('touchkb', on);
-  if(on){ tpOct=Math.min(tpOct, 6); drawTouchPiano(); if(tpRollOn) rollStart(); }
+  if(on){ drawTouchPiano(); if(tpRollOn) rollStart(); }
   if(on) document.getElementById('exact').checked=false;   // one-octave keyboard: match by note name
 }
 
