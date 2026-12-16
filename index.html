@@ -58,6 +58,20 @@
   body.touchkb #tpiano{display:block}
   body.touchkb .wrap{padding-bottom:254px}
   body.touchkb #kbd{display:none}
+  body.touchkb.live #liveKbd{display:none}
+  body.touchkb.live #revHint{display:none !important}
+  body.touchkb.live #live .card{padding-top:12px;padding-bottom:8px}
+  body.touchkb.live #live .row.fade{gap:6px 8px;margin-bottom:4px !important}
+  body.touchkb.live #live .seg button{padding:4px 10px}
+  body.touchkb.live #liveKey{padding:4px 6px !important}
+  body.touchkb.live #revBar{margin:0 2px 2px}
+  body.touchkb.live #chordRead{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 12px;margin:0 2px 2px}
+  body.touchkb.live #cSym{font-size:40px;min-height:0;line-height:1}
+  body.touchkb.live #cName{font-size:13px}
+  body.touchkb.live #cInt{min-height:0;margin-bottom:2px}
+  body.touchkb.live #liveStaff svg{max-height:170px}
+  body.touchkb #tpSvg{height:124px}
+  body.touchkb .tp-bar{margin-bottom:2px} body.touchkb .tp-bar button{padding:4px 10px}
   #tpSvg{display:block;width:100%;height:150px}
   .tp-bar{display:flex;align-items:center;justify-content:center;gap:14px;margin-bottom:6px;color:var(--hi);font:10px 'Press Start 2P',monospace}
   .tp-bar button{background:none;border:1px solid var(--hi);color:var(--hi);font:10px 'Press Start 2P',monospace;padding:6px 12px;touch-action:manipulation}
@@ -67,18 +81,18 @@
   .tp-bar .tp-lay{position:absolute;right:4px;padding:6px 8px;font-size:8px}
   .tp-stage{position:relative}
   /* swipe zone: a slim strip beside the keys; slide along it to move the keyboard (keys themselves never scroll) */
-  .tp-swipe{position:relative;height:22px;margin:-4px 0 2px;touch-action:none;cursor:grab}
-  .tp-swipe i{position:absolute;left:8px;right:8px;top:5px;height:12px;border-radius:6px;opacity:.45;
+  .tp-swipe{position:relative;height:30px;margin:0 0 2px;touch-action:none;cursor:grab}
+  .tp-swipe i{position:absolute;left:8px;right:8px;top:6px;height:18px;border-radius:9px;opacity:.45;
     background:repeating-linear-gradient(90deg,transparent 0 10px,color-mix(in srgb,var(--hi) 55%,transparent) 10px 14px),color-mix(in srgb,var(--hi) 14%,transparent);
     border:1px solid color-mix(in srgb,var(--hi) 45%,transparent)}
-  .tp-swipe i::before,.tp-swipe i::after{position:absolute;top:-3px;font:10px 'Press Start 2P',monospace;color:var(--hi);opacity:.8}
+  .tp-swipe i::before,.tp-swipe i::after{position:absolute;top:2px;font:10px 'Press Start 2P',monospace;color:var(--hi);opacity:.8}
   .tp-swipe i::before{content:'‹';left:4px} .tp-swipe i::after{content:'›';right:4px}
   .tp-swipe.drag i{opacity:.85}
   body.roll #tpSwipeH{display:none}
-  .tp-swipe.v{order:2;width:22px;height:auto;margin:0 2px;flex:none}
-  .tp-swipe.v i{left:5px;right:auto;top:8px;bottom:8px;width:12px;height:auto;
+  .tp-swipe.v{order:2;width:30px;height:auto;margin:0 2px;flex:none}
+  .tp-swipe.v i{left:6px;right:auto;top:8px;bottom:8px;width:18px;height:auto;
     background:repeating-linear-gradient(0deg,transparent 0 10px,color-mix(in srgb,var(--hi) 55%,transparent) 10px 14px),color-mix(in srgb,var(--hi) 14%,transparent)}
-  .tp-swipe.v i::before{content:'˄';left:1px;top:2px} .tp-swipe.v i::after{content:'˅';left:1px;right:auto;top:auto;bottom:4px}
+  .tp-swipe.v i::before{content:'˄';left:4px;top:3px} .tp-swipe.v i::after{content:'˅';left:4px;right:auto;top:auto;bottom:5px}
   /* producer layout: vertical keys on the left, presses drawn as blocks on a scrolling grid */
   #tpRoll{display:none;height:252px;gap:0}
   body.roll #tpSvg{display:none}
@@ -94,7 +108,7 @@
     font:64px DotGothic16,monospace;color:var(--hi);opacity:.38;letter-spacing:.02em;white-space:nowrap;
     text-shadow:0 0 18px color-mix(in srgb,var(--hi) 60%,transparent);font-size-adjust:none}
   body:not(.roll) #tpQ{display:none}
-  body.roll #tpQ{left:88px;align-items:flex-start;padding-top:10px;font-size:56px}
+  body.roll #tpQ{left:96px;align-items:flex-start;padding-top:10px;font-size:56px}
   #tpQ.pop{animation:tpqPop .5s steps(5)}
   #tpLbl.flash{animation:tpqPop .35s steps(4)}
   @keyframes tpqPop{0%{transform:scale(.7);opacity:0}60%{transform:scale(1.08)}100%{transform:none}}
@@ -1130,8 +1144,8 @@ syncMob();
 // Three octaves are drawn; the window shows one octave and stays put until a two-finger drag.
 // Keys layout: position = first visible white key (C1 = 7). Roll layout: position = lowest visible note.
 const WL = 'CDEFGAB', WR=60, KH=150, RR=20;
-let tpPos  = store.get('tpPos', 7*(store.get('tpOct',4)));       // white-key index, 7..49
-let rollPos = store.get('rollPos', 12*(store.get('tpOct',4)+1)); // midi, 24..96
+let tpPos  = 28;                              // white-key index: opens on middle C (C4); range C3 (21) .. C7 (49)
+let rollPos = 60;                             // lowest visible note: opens on middle C; range C3 (48) .. C7 (96)
 let tpSb = 0, rollSb = 0;                                        // first octave / lowest note of the drawn strip
 const tpDown = new Map();                     // pointerId -> midi
 let tpRollOn = store.get('tpRoll', false);
@@ -1141,7 +1155,7 @@ const mName = m => SHARP_N[m%12] + (Math.floor(m/12)-1);
 const SHARP_N = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
 function drawTouchPiano(){ drawKeysH(); drawRollKeys(); }
 function drawKeysH(){
-  tpSb = Math.max(1, Math.min(5, Math.floor(tpPos/7)-1));
+  tpSb = Math.max(3, Math.min(5, Math.floor(tpPos/7)-1));
   const svg=document.getElementById('tpSvg'); let s='';
   for(let i=0;i<21;i++){
     const wi=7*tpSb+i, m=wMidi(wi);
@@ -1162,7 +1176,7 @@ function tpViewH(){
   markHeld();
 }
 function drawRollKeys(){
-  rollSb = Math.max(24, Math.min(72, Math.round(rollPos)-12));   // 36 rows: rollSb .. rollSb+35, highest on top
+  rollSb = Math.max(48, Math.min(72, Math.round(rollPos)-12));   // 36 rows: rollSb .. rollSb+35, highest on top
   const svg=document.getElementById('tpKeys'); let s='';
   for(let k=0;k<36;k++){
     const m = rollSb+35-k, y = k*RR, blk = [1,3,6,8,10].includes(m%12);
@@ -1181,15 +1195,15 @@ function tpViewR(){
 function markHeld(){ tpDown.forEach(m=>document.querySelectorAll(`#tpiano [data-m="${m}"]`).forEach(x=>x.classList.add('on'))); }
 // slide to a snapped position (whole key / whole row), then redraw the strip around it
 function tpSnap(axis, target){
-  const lo = axis==='x' ? 7 : 24, hi = axis==='x' ? 49 : 96;
+  const lo = axis==='x' ? 21 : 48, hi = axis==='x' ? 49 : 96;
   target = Math.max(lo, Math.min(hi, Math.round(target)));
   const from = axis==='x' ? tpPos : rollPos, t0 = performance.now(), D = 140;
   const step = now => {
     const f = Math.min(1, (now-t0)/D), v = from + (target-from)*(1-Math.pow(1-f,3));
     if(axis==='x'){ tpPos=v; tpViewH(); } else { rollPos=v; tpViewR(); }
     if(f<1) requestAnimationFrame(step);
-    else if(axis==='x'){ tpPos=target; store.set('tpPos',tpPos); drawKeysH(); }
-    else { rollPos=target; store.set('rollPos',rollPos); drawRollKeys(); }
+    else if(axis==='x'){ tpPos=target; drawKeysH(); }
+    else { rollPos=target; drawRollKeys(); }
   };
   requestAnimationFrame(step);
 }
@@ -1229,8 +1243,8 @@ function tpShift(d){    // ‹ › buttons: one octave
       if(!d || e.pointerId!==d.id) return;
       const tg=document.getElementById(target), unit = axis==='x' ? tg.clientWidth/7 : tg.clientHeight/12;
       const dd=((axis==='x'?e.clientX:e.clientY)-d.a0)/unit;
-      if(axis==='x'){ tpPos = Math.max(7*tpSb, Math.min(7*tpSb+14, Math.max(7, Math.min(49, d.p0 - dd)))); tpViewH(); }
-      else { rollPos = Math.max(rollSb, Math.min(rollSb+24, Math.max(24, Math.min(96, d.p0 + dd)))); tpViewR(); }
+      if(axis==='x'){ tpPos = Math.max(7*tpSb, Math.min(7*tpSb+14, Math.max(21, Math.min(49, d.p0 - dd)))); tpViewH(); }
+      else { rollPos = Math.max(rollSb, Math.min(rollSb+24, Math.max(48, Math.min(96, d.p0 + dd)))); tpViewR(); }
     });
     const end = e=>{ if(!d || e.pointerId!==d.id) return; d=null; el.classList.remove('drag'); tpSnap(axis, axis==='x'?tpPos:rollPos); };
     ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>el.addEventListener(ev, end));
@@ -1249,10 +1263,18 @@ function tpShift(d){    // ‹ › buttons: one octave
   t.onchange=()=>{ store.set('touchKb', t.checked); syncTouchKb(); };
   drawTouchPiano();
 })();
+// on short screens, scroll just enough that the live staff sits fully above the touch piano
+function fitStaff(){
+  const B=document.body; if(!B.classList.contains('touchkb') || !B.classList.contains('live')) return;
+  const st=document.getElementById('liveStaff').getBoundingClientRect(), tp=document.getElementById('tpiano').getBoundingClientRect();
+  const over = st.bottom + 6 - tp.top; if(over>0) window.scrollBy(0, over);
+}
+window.addEventListener('resize', ()=>setTimeout(fitStaff, 60));
 function syncTouchKb(){
   const on = document.getElementById('touchKb').checked && inputMode==='piano' && /^#?(piano|free|chords)$/.test(location.hash);
   document.body.classList.toggle('touchkb', on);
   if(on){ drawTouchPiano(); if(tpRollOn) rollStart(); }
+  if(on) setTimeout(fitStaff, 60);
   if(on) document.getElementById('exact').checked=false;   // one-octave keyboard: match by note name
 }
 
