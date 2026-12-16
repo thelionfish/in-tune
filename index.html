@@ -56,7 +56,7 @@
   :root{--hi:#39ff14}
   #tpiano{position:fixed;left:0;right:0;bottom:0;z-index:40;display:none;background:#0b0b0b;padding:6px 6px calc(8px + env(safe-area-inset-bottom));touch-action:none;user-select:none;-webkit-user-select:none}
   body.touchkb #tpiano{display:block}
-  body.touchkb .wrap{padding-bottom:230px}
+  body.touchkb .wrap{padding-bottom:254px}
   body.touchkb #kbd{display:none}
   #tpSvg{display:block;width:100%;height:150px}
   .tp-bar{display:flex;align-items:center;justify-content:center;gap:14px;margin-bottom:6px;color:var(--hi);font:10px 'Press Start 2P',monospace}
@@ -66,12 +66,26 @@
   .tp-bar{position:relative}
   .tp-bar .tp-lay{position:absolute;right:4px;padding:6px 8px;font-size:8px}
   .tp-stage{position:relative}
+  /* swipe zone: a slim strip beside the keys; slide along it to move the keyboard (keys themselves never scroll) */
+  .tp-swipe{position:relative;height:22px;margin:-4px 0 2px;touch-action:none;cursor:grab}
+  .tp-swipe i{position:absolute;left:8px;right:8px;top:5px;height:12px;border-radius:6px;opacity:.45;
+    background:repeating-linear-gradient(90deg,transparent 0 10px,color-mix(in srgb,var(--hi) 55%,transparent) 10px 14px),color-mix(in srgb,var(--hi) 14%,transparent);
+    border:1px solid color-mix(in srgb,var(--hi) 45%,transparent)}
+  .tp-swipe i::before,.tp-swipe i::after{position:absolute;top:-3px;font:10px 'Press Start 2P',monospace;color:var(--hi);opacity:.8}
+  .tp-swipe i::before{content:'‹';left:4px} .tp-swipe i::after{content:'›';right:4px}
+  .tp-swipe.drag i{opacity:.85}
+  body.roll #tpSwipeH{display:none}
+  .tp-swipe.v{order:2;width:22px;height:auto;margin:0 2px;flex:none}
+  .tp-swipe.v i{left:5px;right:auto;top:8px;bottom:8px;width:12px;height:auto;
+    background:repeating-linear-gradient(0deg,transparent 0 10px,color-mix(in srgb,var(--hi) 55%,transparent) 10px 14px),color-mix(in srgb,var(--hi) 14%,transparent)}
+  .tp-swipe.v i::before{content:'˄';left:1px;top:2px} .tp-swipe.v i::after{content:'˅';left:1px;right:auto;top:auto;bottom:4px}
   /* producer layout: vertical keys on the left, presses drawn as blocks on a scrolling grid */
   #tpRoll{display:none;height:252px;gap:0}
   body.roll #tpSvg{display:none}
   body.roll #tpRoll{display:flex}
   body.touchkb.roll .wrap{padding-bottom:330px}
-  #tpKeys{display:block;width:64px;height:100%;flex:none}
+  #tpKeys{display:block;width:64px;height:100%;flex:none;order:1}
+  #tpGrid{order:3}
   #tpKeys .w{fill:#f4f1ea} #tpKeys .b{fill:#1b1b1b} #tpKeys .rowb{fill:#2a2a2a}
   #tpKeys .w.on,#tpKeys .b.on,#tpKeys .rowb.on{fill:var(--hi)}
   #tpGrid{display:block;flex:1;min-width:0;height:100%}
@@ -80,7 +94,7 @@
     font:64px DotGothic16,monospace;color:var(--hi);opacity:.38;letter-spacing:.02em;white-space:nowrap;
     text-shadow:0 0 18px color-mix(in srgb,var(--hi) 60%,transparent);font-size-adjust:none}
   body:not(.roll) #tpQ{display:none}
-  body.roll #tpQ{left:64px;align-items:flex-start;padding-top:10px;font-size:56px}
+  body.roll #tpQ{left:88px;align-items:flex-start;padding-top:10px;font-size:56px}
   #tpQ.pop{animation:tpqPop .5s steps(5)}
   #tpLbl.flash{animation:tpqPop .35s steps(4)}
   @keyframes tpqPop{0%{transform:scale(.7);opacity:0}60%{transform:scale(1.08)}100%{transform:none}}
@@ -110,6 +124,7 @@
   #cName{grid-column:1/-1;font-size:14px;color:var(--muted)}
   /* chords: reverse mode */
   .revOnly{display:none !important}
+  body.nokey #liveTon{display:none}
   body.rev:not(.live-free) .revOnly{display:flex !important}
   body.rev:not(.live-free) #chordLvl.revOnly{display:inline-flex !important}
   #revBar{gap:16px;align-items:baseline;font-size:14px;color:var(--muted);margin:2px 2px 8px;flex-wrap:wrap}
@@ -232,8 +247,9 @@
 <div id="tpiano" aria-label="Touch piano">
   <div class="tp-bar"><button id="tpL" aria-label="Octave down">&lt;</button><span id="tpLbl">C4-B4</span><button id="tpR" aria-label="Octave up">&gt;</button><button id="tpLay" class="tp-lay" aria-label="Switch keyboard layout">ROLL</button></div>
   <div class="tp-stage">
+    <div class="tp-swipe" id="tpSwipeH" aria-label="Slide to move the keyboard"><i></i></div>
     <svg id="tpSvg" viewBox="0 0 420 150" preserveAspectRatio="none" shape-rendering="crispEdges"></svg>
-    <div id="tpRoll"><svg id="tpKeys" viewBox="0 0 64 240" preserveAspectRatio="none" shape-rendering="crispEdges"></svg><canvas id="tpGrid"></canvas></div>
+    <div id="tpRoll"><div class="tp-swipe v" id="tpSwipeV" aria-label="Slide to move the keyboard"><i></i></div><svg id="tpKeys" viewBox="0 0 64 240" preserveAspectRatio="none" shape-rendering="crispEdges"></svg><canvas id="tpGrid"></canvas></div>
     <div id="tpQ" aria-hidden="true"></div>
   </div>
 </div>
@@ -741,8 +757,12 @@ function confetti(){
 }
 function reveal(on){ document.body.classList.toggle('reveal', !!on); }
 // ---------- piano roll (producer layout) ----------
-const ROLL = {notes:[], on:new Map(), raf:0, pxs:70, beat:0.5};
-function rollNoteOn(m){ const n={m, t0:performance.now()/1000, t1:null}; ROLL.notes.push(n); ROLL.on.set(m,n); if(ROLL.notes.length>200) ROLL.notes.shift(); }
+const ROLL = {notes:[], on:new Map(), raf:0, cols:16, col:-1, fade:1.6};
+// static grid: each new press (or chord) takes the next column; held notes stay lit, then fade out
+function rollNoteOn(m){
+  if(ROLL.on.size===0) ROLL.col = (ROLL.col+1) % ROLL.cols;
+  const n={m, col:ROLL.col, t1:null}; ROLL.notes.push(n); ROLL.on.set(m,n); rollStart();
+}
 function rollNoteOff(m){ const n=ROLL.on.get(m); if(n){ n.t1=performance.now()/1000; ROLL.on.delete(m); } }
 function rollStart(){ if(!ROLL.raf) ROLL.raf=requestAnimationFrame(rollFrame); }
 function rollFrame(){
@@ -752,21 +772,19 @@ function rollFrame(){
   if(!w || !h){ ROLL.raf=requestAnimationFrame(rollFrame); return; }
   if(cv.width!==Math.round(w*dpr) || cv.height!==Math.round(h*dpr)){ cv.width=Math.round(w*dpr); cv.height=Math.round(h*dpr); }
   const g=cv.getContext('2d'); g.setTransform(dpr,0,0,dpr,0,0);
-  const now=performance.now()/1000, R=h/12, head=w-10, hi=css('--hi')||'#39ff14', top=rollPos+11;   // top row = highest visible note
+  const now=performance.now()/1000, R=h/12, cw=w/ROLL.cols, hi=css('--hi')||'#39ff14', top=rollPos+11;
   g.fillStyle='#0b0b0b'; g.fillRect(0,0,w,h);
-  for(let m=Math.floor(rollPos)-1;m<=Math.ceil(top)+1;m++){ const y=(top-m)*R;   // row shading: black-key rows darker
+  for(let m=Math.floor(rollPos)-1;m<=Math.ceil(top)+1;m++){ const y=(top-m)*R;   // rows: black-key rows darker
     g.fillStyle=[1,3,6,8,10].includes(((m%12)+12)%12)?'#111':'#191919'; g.fillRect(0,y,w,R);
     g.fillStyle='#262626'; g.fillRect(0,y+R-1,w,1); }
-  const b=ROLL.beat, first=Math.floor((now-(head/ROLL.pxs))/b);              // beat lines scroll with time; bars every 4
-  for(let i=first;i<=Math.ceil(now/b);i++){ const x=Math.round(head-(now-i*b)*ROLL.pxs)+.5; if(x<0) continue;
-    g.fillStyle = i%4===0 ? '#3a3a3a' : '#222'; g.fillRect(x,0,1,h); }
+  for(let c=0;c<=ROLL.cols;c++){ g.fillStyle = c%4===0 ? '#3a3a3a' : '#222'; g.fillRect(Math.round(c*cw),0,1,h); }
+  ROLL.notes = ROLL.notes.filter(n=>n.t1==null || now-n.t1 < ROLL.fade);
   ROLL.notes.forEach(n=>{
     const k=top-n.m; if(k<-1||k>12) return;
-    const x0=head-(now-n.t0)*ROLL.pxs, x1=head-(now-(n.t1??now))*ROLL.pxs; if(x1<0) return;
-    g.fillStyle=hi; g.globalAlpha = n.t1==null ? 1 : .8; g.fillRect(Math.max(0,x0), k*R+2, Math.max(4,x1-x0), R-4);
-    g.globalAlpha=1; g.fillStyle='rgba(0,0,0,.35)'; g.fillRect(Math.max(0,x0), k*R+2, 2, R-4);
+    const a = n.t1==null ? 1 : Math.max(0, 1-(now-n.t1)/ROLL.fade);
+    g.globalAlpha=a; g.fillStyle=hi; g.fillRect(n.col*cw+2, k*R+2, cw-3, R-4);
+    g.fillStyle='rgba(0,0,0,.35)'; g.fillRect(n.col*cw+2, k*R+2, 2, R-4); g.globalAlpha=1;
   });
-  g.fillStyle=hi; g.globalAlpha=.6; g.fillRect(head,0,1.5,h); g.globalAlpha=1;   // playhead
   ROLL.raf=requestAnimationFrame(rollFrame);
 }
 function tpQuestion(txt){
@@ -1196,45 +1214,30 @@ function tpShift(d){    // ‹ › buttons: one octave
   const l=document.getElementById('tpLbl'); l.classList.remove('flash'); void l.offsetWidth; l.classList.add('flash');
 }
 (function(){
-  // The keys are locked in place; two fingers dragging together scroll them (content follows the fingers),
-  // and on release the keyboard snaps so the edge key is whole. One finger plays and glides as usual.
-  const pts = new Map(); let drag = null;
-  const avg = axis => { const v=[...pts.values()]; return v.reduce((a,q)=>a+(axis==='x'?q.cx:q.cy),0)/v.length; };
-  const bind = (svg, axis) => {
-    svg.addEventListener('pointerdown', e=>{
-      try{ svg.setPointerCapture(e.pointerId); }catch(_){}
-      pts.set(e.pointerId,{x:e.clientX,y:e.clientY,cx:e.clientX,cy:e.clientY});
-      if(drag){ drag.a0 = avg(axis) ; drag.p0 = axis==='x'?tpPos:rollPos; return; }
-      tpPress(e);
-    });
-    svg.addEventListener('pointermove', e=>{
-      const p = pts.get(e.pointerId); if(!p) return;
-      p.cx=e.clientX; p.cy=e.clientY;
-      if(!drag && pts.size>=2){
-        const ds=[...pts.values()].map(q=>axis==='x'?q.cx-q.x:q.cy-q.y);
-        if((ds.every(d=>d>0) || ds.every(d=>d<0)) && Math.min(...ds.map(Math.abs))>10){
-          tpReleaseAll();
-          const now=performance.now()/1000; ROLL.notes = ROLL.notes.filter(n=>now-n.t0>0.4);   // the drag's own touches aren't notes
-          drag = {a0:avg(axis), p0:axis==='x'?tpPos:rollPos};
-        }
-      }
-      if(drag){
-        const unit = axis==='x' ? svg.clientWidth/7 : svg.clientHeight/12, d=(avg(axis)-drag.a0)/unit;
-        if(axis==='x'){ tpPos = Math.max(7*tpSb, Math.min(7*tpSb+14, Math.max(7, Math.min(49, drag.p0 - d)))); tpViewH(); }
-        else { rollPos = Math.max(rollSb, Math.min(rollSb+24, Math.max(24, Math.min(96, drag.p0 + d)))); tpViewR(); }
-        return;
-      }
-      if(tpDown.has(e.pointerId)) tpPress(e);
-    });
-    ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>svg.addEventListener(ev, e=>{
-      if(!pts.has(e.pointerId)) return;
-      pts.delete(e.pointerId); tpRelease(e);
-      if(drag && pts.size===0){ drag=null; tpSnap(axis, axis==='x'?tpPos:rollPos); }
-      else if(drag){ drag.a0=avg(axis); drag.p0=axis==='x'?tpPos:rollPos; }
-    }));
+  // Keys only ever play (one finger, glide between keys). Moving the keyboard happens in the slim
+  // swipe zone beside them: the view follows the finger and snaps to a whole key/row on release.
+  const bind = (svg) => {
+    svg.addEventListener('pointerdown', e=>{ try{ svg.setPointerCapture(e.pointerId); }catch(_){} tpPress(e); });
+    svg.addEventListener('pointermove', e=>{ if(tpDown.has(e.pointerId)) tpPress(e); });
+    ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>svg.addEventListener(ev, tpRelease));
   };
-  bind(document.getElementById('tpSvg'), 'x');
-  bind(document.getElementById('tpKeys'), 'y');
+  const zone = (el, axis, target) => {
+    let d=null;
+    el.addEventListener('pointerdown', e=>{ e.preventDefault(); try{ el.setPointerCapture(e.pointerId); }catch(_){}
+      d={id:e.pointerId, a0:axis==='x'?e.clientX:e.clientY, p0:axis==='x'?tpPos:rollPos}; el.classList.add('drag'); });
+    el.addEventListener('pointermove', e=>{
+      if(!d || e.pointerId!==d.id) return;
+      const tg=document.getElementById(target), unit = axis==='x' ? tg.clientWidth/7 : tg.clientHeight/12;
+      const dd=((axis==='x'?e.clientX:e.clientY)-d.a0)/unit;
+      if(axis==='x'){ tpPos = Math.max(7*tpSb, Math.min(7*tpSb+14, Math.max(7, Math.min(49, d.p0 - dd)))); tpViewH(); }
+      else { rollPos = Math.max(rollSb, Math.min(rollSb+24, Math.max(24, Math.min(96, d.p0 + dd)))); tpViewR(); }
+    });
+    const end = e=>{ if(!d || e.pointerId!==d.id) return; d=null; el.classList.remove('drag'); tpSnap(axis, axis==='x'?tpPos:rollPos); };
+    ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>el.addEventListener(ev, end));
+  };
+  bind(document.getElementById('tpSvg')); bind(document.getElementById('tpKeys'));
+  zone(document.getElementById('tpSwipeH'), 'x', 'tpSvg');
+  zone(document.getElementById('tpSwipeV'), 'y', 'tpKeys');
   document.getElementById('tpL').onclick=()=>tpShift(-1);
   document.getElementById('tpR').onclick=()=>tpShift(1);
   const lay=document.getElementById('tpLay');
@@ -1506,7 +1509,7 @@ function drawLive(){
   const sym=document.getElementById('cSym'), rn=document.getElementById('cRn'), nm=document.getElementById('cName'), it=document.getElementById('cInt');
   if(ch){
     sym.textContent = chordSymbol(ch);
-    rn.innerHTML = romanNumeral(ch);
+    rn.innerHTML = noKey() ? '' : romanNumeral(ch);
     nm.textContent = ch.nm + (ch.no5?' (no 5th)':'') + ' · ' + (INV[ch.bassDeg] || ('bass on ' + spName(ch.spell(ch.bass))));
   } else if(cur.length===2){
     const iv = INT_N[mod12(cur[1]-cur[0])], comp = cur[1]-cur[0] > 12 ? ' (compound)' : '';
@@ -1561,8 +1564,11 @@ function tone(mm){
   const hold = document.getElementById('liveHoldCb'); hold.checked = liveHold;
   hold.onchange = ()=>{ liveHold = hold.checked; store.set('liveHold', liveHold); if(!liveHold){ shown = new Set(liveDown); drawLive(); } };
   const ks = document.getElementById('liveKey');
-  ks.innerHTML = document.getElementById('keySel').innerHTML;
-  ks.onchange = ()=>{ keySig=+ks.value; store.set('keySig',keySig); const d=document.getElementById('keySel'); d.value=ks.value; renderAnswers(); setTimeout(optsSummary,0); if(revOn()) rev.target=null; drawLive(); };
+  ks.innerHTML = '<option value="none">No key</option>' + document.getElementById('keySel').innerHTML;
+  ks.onchange = ()=>{
+    if(ks.value==='none'){ chordNoKey=true; store.set('chordNoKey',true); syncNoKey(); if(revOn()) rev.target=null; drawLive(); return; }
+    chordNoKey=false; store.set('chordNoKey',false); syncNoKey();
+    keySig=+ks.value; store.set('keySig',keySig); const d=document.getElementById('keySel'); d.value=ks.value; renderAnswers(); setTimeout(optsSummary,0); if(revOn()) rev.target=null; drawLive(); };
   const ts = document.getElementById('liveTon');
   const sync = ()=>ts.querySelectorAll('button').forEach(b=>b.classList.toggle('on', b.dataset.v===tonality));
   sync();
@@ -1572,6 +1578,13 @@ function tone(mm){
 
 // ---------- CHORDS: reverse mode (play the requested chord, score points) ----------
 let chordMode = store.get('chordMode','explore'), chordLvl = store.get('chordLvl','tri');
+// chords default to no key: chord names only, no Roman numerals, no key-based chord choice
+let chordNoKey = store.get('chordNoKey', true);
+const noKey = () => chordNoKey && /^#?chords$/.test(location.hash);
+function syncNoKey(){
+  document.body.classList.toggle('nokey', noKey());
+  const ks=document.getElementById('liveKey'); if(ks) ks.value = noKey() ? 'none' : String(keySig);
+}
 let rev = {target:null, pcs:null, t0:0, locked:false, missed:false, last:''};
 let revPts = store.get('revPts',0), revStreak = 0, revBest = store.get('revBest',0);
 const revOn = () => chordMode==='reverse' && isLive() && !freeMode();
@@ -1582,8 +1595,10 @@ function revNew(){
   let tries = 0, ch = null;
   while(!ch && tries++ < 60){
     let pcs;
-    if(chordLvl==='all'){
-      const tpl = CHORD_T[Math.floor(Math.random()*CHORD_T.length)], r = Math.floor(Math.random()*12);
+    if(chordLvl==='all' || noKey()){
+      // no key: any root; Triads = the four triads, + 7ths adds the five common 7th chords
+      const pool = chordLvl==='all' ? CHORD_T : CHORD_T.filter(c=>TRI_Q.includes(c[0]) || (chordLvl==='sev' && ['7','maj7','m7','ø7','°7'].includes(c[0])));
+      const tpl = pool[Math.floor(Math.random()*pool.length)], r = Math.floor(Math.random()*12);
       pcs = tpl[2].map(x=>mod12(r+x[0]));
     } else {
       const deg = Math.floor(Math.random()*7), n = (chordLvl==='sev' && Math.random()<.6) ? 4 : 3;
@@ -1625,7 +1640,7 @@ function revReadout(ch, cur){
   const tg = rev.target;
   document.getElementById('cSym').textContent = chordSymbol(tg).replace(/\/.*$/,'');
   tpQuestion(chordSymbol(tg).replace(/\/.*$/,''));
-  document.getElementById('cRn').innerHTML = chordLvl==='all' ? '' : romanNumeral({...tg, bassDeg:1});
+  document.getElementById('cRn').innerHTML = (chordLvl==='all' || noKey()) ? '' : romanNumeral({...tg, bassDeg:1});
   document.getElementById('cName').textContent = tg.nm + (rev.locked ? '' : ' · play it in any voicing');
   const hint = document.getElementById('revHint');
   if(rev.locked) return;
@@ -1749,7 +1764,7 @@ function route(){
   if(live){
     document.getElementById('drill').classList.add('hidden'); document.getElementById('ref').classList.add('hidden');
     B.classList.remove('drilling'); B.classList.remove('voice');
-    document.getElementById('liveKey').value = String(keySig);
+    document.getElementById('liveKey').value = String(keySig); syncNoKey();
     liveDown.clear(); shown.clear(); cols=[]; syncTouchKb(); drawLive();
   } else if(theory){
     document.getElementById('drill').classList.add('hidden'); document.getElementById('ref').classList.add('hidden');
