@@ -139,6 +139,11 @@
   /* chords: reverse mode */
   .revOnly{display:none !important}
   body.nokey #liveTon{display:none}
+  .campOnly{display:none !important}
+  body.camp:not(.live-free) .campOnly{display:flex !important}
+  body.camp:not(.live-free) #campLvl.campOnly{display:inline-flex !important}
+  body.camp.rev:not(.live-free) #chordLvl.revOnly, body.camp:not(.live-free) #liveKey, body.camp:not(.live-free) #liveKey ~ #liveTon,
+  body.camp:not(.live-free) #liveKeyLbl{display:none !important}
   body.rev:not(.live-free) .revOnly{display:flex !important}
   body.rev:not(.live-free) #chordLvl.revOnly{display:inline-flex !important}
   #revBar{gap:16px;align-items:baseline;font-size:14px;color:var(--muted);margin:2px 2px 8px;flex-wrap:wrap}
@@ -229,6 +234,14 @@
   body.mob.reveal:not(.voice) #stage > #kbd{order:2}
   @keyframes cIn{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:none}}
   body.lvl .lvlHide{display:none !important}
+  /* campaign */
+  .seg button.locked{opacity:.4;cursor:not-allowed}
+  .campProg{font-size:14px;color:var(--muted);margin:6px 2px}
+  .campProg b{color:var(--ink)} .campProg .bar{display:inline-block;vertical-align:middle;width:90px;height:8px;border:1px solid var(--line);margin:0 6px}
+  .campProg .bar i{display:block;height:100%;background:var(--ok)}
+  .campBanner{position:fixed;left:0;right:0;top:34%;margin:0 auto;width:max-content;max-width:92vw;z-index:80;pointer-events:none;
+    font:16px 'Press Start 2P',monospace;color:var(--hi,var(--ok));background:#0b0b0b;padding:16px 20px;border:2px solid currentColor;
+    text-align:center;white-space:nowrap;animation:revPop 2.6s steps(10) forwards}
   /* options menu */
   details.opts{display:flex;justify-content:flex-end;position:relative;z-index:20;margin:-6px 0 6px}
   details.opts > summary{list-style:none;display:inline-flex;align-items:center;gap:8px;margin-left:auto;cursor:pointer;
@@ -374,6 +387,7 @@
           <button class="linkbtn" id="reset">reset stats</button>
         </div>
       </div>
+      <div class="campProg" id="pianoCamp"></div>
       <div class="chips fade" id="chips"></div>
       <div class="row fade" style="margin-top:14px;gap:12px">
         <button class="pill pianoOnly" id="midiBtn">Connect MIDI keyboard</button>
@@ -388,10 +402,11 @@
   <section id="live" class="hidden">
     <div class="card">
       <div class="row fade" style="gap:12px;flex-wrap:wrap;margin-bottom:6px">
-        <label class="small">Key</label>
+        <label class="small" id="liveKeyLbl">Key</label>
         <select id="liveKey" style="font:500 13px VT323;padding:6px 8px;border-radius:10px;border:1px solid var(--line);background:var(--paper);color:var(--ink)"></select>
         <div class="seg" id="liveTon"><button data-v="maj">Major</button><button data-v="min">Minor</button></div>
-        <div class="seg chordsOnly" id="chordMode"><button data-v="explore">Explore</button><button data-v="reverse">Reverse</button></div>
+        <div class="seg chordsOnly" id="chordMode"><button data-v="explore">Explore</button><button data-v="reverse">Reverse</button><button data-v="campaign">Campaign</button></div>
+        <div class="seg campOnly" id="campLvl"><button data-v="1">1 · Major</button><button data-v="2">2 · + Minor</button></div>
         <div class="seg revOnly" id="chordLvl"><button data-v="tri">Triads</button><button data-v="sev">+ 7ths</button><button data-v="all">All</button></div>
         <label class="small chordsOnly" title="Keep the chord on screen after you let go"><input type="checkbox" id="liveHoldCb"> hold</label>
         <button class="linkbtn" id="liveClear" style="margin-left:auto">clear</button>
@@ -399,6 +414,7 @@
       <div id="revBar" class="revOnly"><span><b id="revPts">0</b> pts</span><span>streak <b id="revStreak">0</b></span><span>best <b id="revBest">0</b></span><span class="revMult" id="revMult"></span><button class="linkbtn" id="revSkip" style="margin-left:auto">skip</button></div>
       <div id="chordRead"><div id="cSym">–</div><div id="cRn"></div><div id="cName"></div><div id="revFx" aria-live="polite"></div></div>
       <div id="revHint" class="revOnly"></div>
+      <div class="campProg campOnly" id="chordCamp"></div>
       <div id="cInt"></div>
       <div class="staffwrap grand" id="liveStaff"></div>
       <div class="kbd" id="liveKbd"></div>
@@ -919,6 +935,23 @@ function playTarget(){
 }
 document.getElementById('hearBtn').onclick = playTarget;
 // ---------- drill ----------
+// ---------- CAMPAIGN: unlockable levels, progress saved in this browser ----------
+const CAMP_GOAL = 10;   // first-try correct answers in a row on your highest level unlocks the next one
+const camp = {
+  get(id){ return Object.assign({unlocked:1}, store.get('camp_'+id, {})); },
+  unlocked(id){ return this.get(id).unlocked; },
+  // returns true when this answer unlocked a new level
+  progress(id, lvl, run, max){
+    const c = this.get(id);
+    if(+lvl===c.unlocked && c.unlocked<max && run>=CAMP_GOAL){ c.unlocked++; store.set('camp_'+id, c); return true; }
+    return false;
+  }
+};
+function campBanner(host, text){
+  const b=document.createElement('div'); b.className='campBanner'; b.textContent=text; host.appendChild(b);
+  setTimeout(()=>b.remove(), 2600);
+  try{ revSynth([[72,0,.12],[76,.1,.12],[79,.2,.12],[84,.3,.25],[79,.5,.1],[84,.58,.7],[88,.58,.7],[91,.58,.7]], 'square', .05); }catch(e){}
+}
 let clefMode = store.get('clefMode','both'), poolMode = store.get('poolMode','lines');
 // Levels (five-finger positions): RH C4–G4, LH C3–G3; level 2 adds F♯ and D♯. 'free' = the Notes setting.
 let level = store.get('level','1');
@@ -1064,6 +1097,7 @@ function answer(letter, pressed){
     const dt=(performance.now()-t0)/1000;
     times.push(dt); if(times.length>40) times.shift();
     stats[k].r++; tot.r++; streak++; best=Math.max(best,streak);
+    if(lvlOn() && camp.progress('piano', level, streak, 2)){ syncLevel(); campBanner(document.body, '🔓 LEVEL '+camp.unlocked('piano')+' UNLOCKED'); }
   }
   if(btn) btn.className='right';
   if(document.getElementById('showKbd').checked) document.getElementById('kbd').innerHTML = keyboardSVG(itMidi(cur), noteColor(cur.d));
@@ -1089,7 +1123,16 @@ function answer(letter, pressed){
   } else setTimeout(next, (wrongThisRound?1300:700)+(mob?600:0));
 }
 function save(){ store.set('stats',stats); store.set('best',best); store.set('times',times); store.set('tot',tot); }
+function pianoCampProg(){
+  const el=document.getElementById('pianoCamp'); if(!el) return;
+  const un=camp.unlocked('piano');
+  if(!lvlOn()){ el.innerHTML=''; return; }
+  if(+level<un || un>=2){ el.innerHTML = `Campaign · Level <b>${level}</b>` + (un>=2 ? ' · all levels unlocked' : ''); return; }
+  const n=Math.min(streak,CAMP_GOAL);
+  el.innerHTML = `Campaign · Level <b>${level}</b> <span class="bar"><i style="width:${100*n/CAMP_GOAL}%"></i></span> <b>${n}/${CAMP_GOAL}</b> in a row to unlock Level ${un+1}`;
+}
 function renderStats(){
+  pianoCampProg();
   document.getElementById('sStreak').textContent=streak;
   document.getElementById('sBest').textContent=best;
   const n=tot.r+tot.w;
@@ -1124,7 +1167,7 @@ function seg(id, getV, setV){
   const el=document.getElementById(id);
   el.querySelectorAll('button').forEach(b=>b.classList.toggle('on', b.dataset.v===getV()));
   el.addEventListener('click',e=>{
-    const b=e.target.closest('button'); if(!b) return;
+    const b=e.target.closest('button'); if(!b || b.classList.contains('locked')) return;
     setV(b.dataset.v); el.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));
     seq=[]; streak=0; next(); renderStats();
   });
@@ -1144,6 +1187,11 @@ setTimeout(optsSummary,0);
 seg('clefSeg', ()=>clefMode, v=>{clefMode=v; store.set('clefMode',v)});
 seg('poolSeg', ()=>poolMode, v=>{poolMode=v; store.set('poolMode',v)});
 function syncLevel(){
+  const un = camp.unlocked('piano');
+  if(lvlOn() && +level>un){ level=String(un); store.set('level',level); }
+  document.querySelectorAll('#lvlSeg button').forEach(b=>{ const lk = b.dataset.v!=='free' && +b.dataset.v>un;
+    b.classList.toggle('locked', lk); b.classList.toggle('on', b.dataset.v===level); b.title = lk ? 'Locked: get '+CAMP_GOAL+' right in a row on Level '+un : ''; if(lk && !b.textContent.startsWith('🔒')) b.textContent='🔒 '+b.textContent; if(!lk) b.textContent=b.textContent.replace('🔒 ',''); });
+  pianoCampProg();
   document.body.classList.toggle('lvl', lvlOn());
   renderAnswers(); setTimeout(optsSummary,0);
 }
@@ -1639,7 +1687,11 @@ function syncNoKey(){
 }
 let rev = {target:null, pcs:null, t0:0, locked:false, missed:false, last:''};
 let revPts = store.get('revPts',0), revStreak = 0, revBest = store.get('revBest',0);
-const revOn = () => chordMode==='reverse' && isLive() && !freeMode();
+const revOn = () => (chordMode==='reverse' || chordMode==='campaign') && isLive() && !freeMode();
+const CAMP_CHORDS = { 1:[''], 2:['','m'] };            // campaign levels: chord symbols in play
+const CAMP_IV = { '':[0,4,7], 'm':[0,3,7] };
+let campLvl = String(store.get('campLvl', 1));
+const inCamp = () => chordMode==='campaign';
 const TRI_Q = ['','m','°','+'];
 function revNew(){
   // diatonic chords of the current key for Triads / + 7ths; any root and chord for All
@@ -1647,7 +1699,11 @@ function revNew(){
   let tries = 0, ch = null;
   while(!ch && tries++ < 60){
     let pcs;
-    if(chordLvl==='all' || noKey()){
+    if(inCamp()){
+      // campaign: any root, only the chord types of the current level
+      const syms = CAMP_CHORDS[campLvl], sym = syms[Math.floor(Math.random()*syms.length)], r = Math.floor(Math.random()*12);
+      pcs = CAMP_IV[sym].map(x=>mod12(r+x));
+    } else if(chordLvl==='all' || noKey()){
       // no key: any root; Triads = the four triads, + 7ths adds the five common 7th chords
       const pool = chordLvl==='all' ? CHORD_T : CHORD_T.filter(c=>TRI_Q.includes(c[0]) || (chordLvl==='sev' && ['7','maj7','m7','ø7','°7'].includes(c[0])));
       const tpl = pool[Math.floor(Math.random()*pool.length)], r = Math.floor(Math.random()*12);
@@ -1661,7 +1717,8 @@ function revNew(){
     const root = pcs[0], ms = pcs.map(pc=>48+root+mod12(pc-root));
     const c = detectChord([...new Set(ms)].sort((a,b)=>a-b));
     if(!c || c.no5 || c.root!==root) continue;
-    if(chordLvl==='tri' && !TRI_Q.includes(c.sym)) continue;
+    if(!inCamp() && chordLvl==='tri' && !TRI_Q.includes(c.sym)) continue;
+    if(inCamp() && !CAMP_CHORDS[campLvl].includes(c.sym)) continue;
     const key = c.sym+'@'+c.root; if(key===rev.last) continue;
     ch = c; rev.last = key;
   }
@@ -1692,7 +1749,7 @@ function revReadout(ch, cur){
   const tg = rev.target;
   document.getElementById('cSym').textContent = chordSymbol(tg).replace(/\/.*$/,'');
   tpQuestion(chordSymbol(tg).replace(/\/.*$/,''));
-  document.getElementById('cRn').innerHTML = (chordLvl==='all' || noKey()) ? '' : romanNumeral({...tg, bassDeg:1});
+  document.getElementById('cRn').innerHTML = (chordLvl==='all' || noKey() || inCamp()) ? '' : romanNumeral({...tg, bassDeg:1});
   document.getElementById('cName').textContent = tg.nm + (rev.locked ? '' : ' · play it in any voicing');
   const hint = document.getElementById('revHint');
   if(rev.locked) return;
@@ -1719,6 +1776,7 @@ function revRelease(){
 }
 function revWin(bonus){
   rev.locked = true; revStreak++; revBest = Math.max(revBest, revStreak);
+  if(inCamp() && !rev.missed && camp.progress('chords', campLvl, revStreak, 2)){ syncCamp(); setTimeout(()=>campBanner(document.body, '🔓 LEVEL '+camp.unlocked('chords')+' UNLOCKED'), 500); }
   const mult = 1 + Math.min(revStreak-1, 9)*0.1;
   const base = rev.missed ? 50 : 100, extra = bonus.reduce((a,b)=>a+b[1],0);
   const pts = Math.round((base+extra)*mult);
@@ -1737,6 +1795,7 @@ function revStats(){
   document.getElementById('revBest').textContent = revBest;
   const m = 1 + Math.min(Math.max(revStreak,1)-1, 9)*0.1;
   document.getElementById('revMult').textContent = revStreak>1 ? '×'+m.toFixed(1) : '';
+  chordCampProg();
 }
 function revConfetti(host, n){
   const cols=[css('--ok'),css('--hi'),'#ffd23f','#ff3cac','#2bd2ff'].filter(Boolean);
@@ -1766,15 +1825,35 @@ function revFanfare(nb){
   revSynth(run, 'square', .05);
 }
 function revBuzz(){ revSynth([[40,0,.18],[39,.12,.25]], 'sawtooth', .04); }
+function chordCampProg(){
+  const el=document.getElementById('chordCamp'); if(!el) return;
+  const un=camp.unlocked('chords');
+  if(+campLvl<un || un>=2){ el.innerHTML = un>=2 ? 'All campaign levels unlocked — more coming.' : `Level ${un} is unlocked; you're replaying Level ${campLvl}.`; return; }
+  const n=Math.min(revStreak,CAMP_GOAL);
+  el.innerHTML = `<span class="bar"><i style="width:${100*n/CAMP_GOAL}%"></i></span> <b>${n}/${CAMP_GOAL}</b> first-try chords in a row to unlock Level ${un+1}`;
+}
+function syncCamp(){
+  const un=camp.unlocked('chords');
+  if(+campLvl>un){ campLvl=String(un); store.set('campLvl',+campLvl); }
+  document.querySelectorAll('#campLvl button').forEach(b=>{ const lk=+b.dataset.v>un;
+    b.classList.toggle('locked',lk); b.classList.toggle('on', b.dataset.v===campLvl);
+    b.textContent = (lk?'🔒 ':'') + b.textContent.replace('🔒 ','');
+    b.title = lk ? 'Locked: get '+CAMP_GOAL+' first-try chords in a row on Level '+un : ''; });
+  chordCampProg();
+}
 function syncChordMode(){
-  document.body.classList.toggle('rev', chordMode==='reverse');
+  document.body.classList.toggle('rev', chordMode!=='explore');
+  document.body.classList.toggle('camp', chordMode==='campaign');
+  syncCamp();
   document.querySelectorAll('#chordMode button').forEach(b=>b.classList.toggle('on', b.dataset.v===chordMode));
   document.querySelectorAll('#chordLvl button').forEach(b=>b.classList.toggle('on', b.dataset.v===chordLvl));
   document.getElementById('revFx').innerHTML=''; document.getElementById('cRn').innerHTML='';
 }
 (function(){
   document.getElementById('chordMode').addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) return;
-    chordMode=b.dataset.v; store.set('chordMode',chordMode); syncChordMode(); rev.target=null; shown.clear(); drawLive(); });
+    chordMode=b.dataset.v; store.set('chordMode',chordMode); revStreak=0; syncChordMode(); revStats(); rev.target=null; shown.clear(); drawLive(); });
+  document.getElementById('campLvl').addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b || b.classList.contains('locked')) return;
+    campLvl=b.dataset.v; store.set('campLvl',+campLvl); revStreak=0; syncCamp(); revStats(); revNew(); });
   document.getElementById('chordLvl').addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) return;
     chordLvl=b.dataset.v; store.set('chordLvl',chordLvl); syncChordMode(); revStreak=0; revStats(); revNew(); });
   document.getElementById('revSkip').onclick = ()=>{ revStreak=0; revStats(); revNew(); };
