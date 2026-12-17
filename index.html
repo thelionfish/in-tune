@@ -405,7 +405,7 @@
         <label class="small" id="liveKeyLbl">Key</label>
         <select id="liveKey" style="font:500 13px VT323;padding:6px 8px;border-radius:10px;border:1px solid var(--line);background:var(--paper);color:var(--ink)"></select>
         <div class="seg" id="liveTon"><button data-v="maj">Major</button><button data-v="min">Minor</button></div>
-        <div class="seg chordsOnly" id="chordMode"><button data-v="explore">Explore</button><button data-v="reverse">Reverse</button><button data-v="campaign">Campaign</button></div>
+        <div class="seg chordsOnly" id="chordMode"><button data-v="explore">Explore</button><button data-v="reverse">Quiz</button><button data-v="campaign">Campaign</button></div>
         <div class="seg campOnly" id="campLvl"><button data-v="1">1 · Major</button><button data-v="2">2 · + Minor</button></div>
         <div class="seg revOnly" id="chordLvl"><button data-v="tri">Triads</button><button data-v="sev">+ 7ths</button><button data-v="all">All</button></div>
         <label class="small chordsOnly" title="Keep the chord on screen after you let go"><input type="checkbox" id="liveHoldCb"> hold</label>
@@ -653,18 +653,18 @@ function grandSVG(notes, opts={}){
 function keyboardSVG(hl, hc){ // hl = midi number to highlight, hc = its color
   const okc = hc || css('--ok');
   const from=14, to=42; // C2..C6
-  const n = to-from+1, kw=18, kh=70, W=n*kw;
+  const n = to-from+1, kw=26, kh=110, W=n*kw;
   let s=`<svg viewBox="0 0 ${W+2} ${kh+18}" width="100%" style="max-width:${W+2}px" shape-rendering="crispEdges">`;
   for(let i=0;i<n;i++){
     const d=from+i, isHl = midi(d)===hl, isMid = d===28;
     s+=`<rect x="${i*kw+1}" y="1" width="${kw}" height="${kh}" rx="2" fill="${isHl?okc:'#fff'}" stroke="#555" stroke-width="0.8"/>`;
     if(isMid) s+=`<circle cx="${i*kw+1+kw/2}" cy="${kh-8}" r="2.5" fill="${isHl?'#fff':'#999'}"/>`;
-    if(name(d)==='C') s+=`<text x="${i*kw+1+kw/2}" y="${kh+14}" text-anchor="middle" font-size="9" fill="${css('--muted')}">C${octv(d)}</text>`;
+    if(name(d)==='C') s+=`<text x="${i*kw+1+kw/2}" y="${kh+14}" text-anchor="middle" font-size="12" fill="${css('--muted')}">C${octv(d)}</text>`;
   }
   s+='<g id="kfxW"></g>';
   for(let i=0;i<n-1;i++){
     const l=name(from+i);
-    if(l!=='E'&&l!=='B') s+=`<rect x="${(i+1)*kw+1-5.5}" y="1" width="11" height="${kh*0.6}" rx="1.5" fill="${midi(from+i)+1===hl?okc:'#222'}"/>`;
+    if(l!=='E'&&l!=='B') s+=`<rect x="${(i+1)*kw+1-8}" y="1" width="16" height="${kh*0.6}" rx="1.5" fill="${midi(from+i)+1===hl?okc:'#222'}"/>`;
   }
   return s+'<g id="kfxB"></g><defs id="kdefs"></defs></svg>';
 }
@@ -672,10 +672,10 @@ let fxId=0;
 const SVGNS='http://www.w3.org/2000/svg';
 function svgEl(tag, attrs, parent){ const e=document.createElementNS(SVGNS,tag); for(const k in attrs) e.setAttribute(k,attrs[k]); if(parent) parent.appendChild(e); return e; }
 function shimmerKey(m){
-  const from=14, kw=18, kh=70, wi=SEMI.indexOf(m%12), oct=Math.floor(m/12)-1;
+  const from=14, kw=26, kh=110, wi=SEMI.indexOf(m%12), oct=Math.floor(m/12)-1;
   let x,w,h,layer;
   if(wi>=0){ const i=oct*7+wi-from; if(i<0||i>28) return; x=i*kw+1; w=kw; h=kh; layer='kfxW'; }
-  else { const wl=SEMI.indexOf(m%12-1), i=oct*7+wl-from; if(i<0||i>27) return; x=(i+1)*kw+1-5.5; w=11; h=kh*0.6; layer='kfxB'; }
+  else { const wl=SEMI.indexOf(m%12-1), i=oct*7+wl-from; if(i<0||i>27) return; x=(i+1)*kw+1-8; w=16; h=kh*0.6; layer='kfxB'; }
   const g=document.getElementById(layer), defs=document.getElementById('kdefs'); if(!g||!defs) return;
   const id='ksh'+(++fxId);
   const lg=svgEl('linearGradient',{id, x1:'0', y1:'0', x2:'0.6', y2:'1'},defs);
@@ -950,7 +950,7 @@ const camp = {
 function campBanner(host, text){
   const b=document.createElement('div'); b.className='campBanner'; b.textContent=text; host.appendChild(b);
   setTimeout(()=>b.remove(), 2600);
-  try{ revSynth([[72,0,.12],[76,.1,.12],[79,.2,.12],[84,.3,.25],[79,.5,.1],[84,.58,.7],[88,.58,.7],[91,.58,.7]], 'square', .05); }catch(e){}
+  try{ revSynth([[60,0,.12],[64,.1,.12],[67,.2,.12],[72,.3,.25],[67,.5,.1],[72,.58,.7],[76,.58,.7],[79,.58,.7]], 'square', .05); }catch(e){}
 }
 let clefMode = store.get('clefMode','both'), poolMode = store.get('poolMode','lines');
 // Levels (five-finger positions): RH C4–G4, LH C3–G3; level 2 adds F♯ and D♯. 'free' = the Notes setting.
@@ -1568,18 +1568,18 @@ function liveNoteOff(m){
   drawLive();
 }
 function liveKbdSVG(set, colorOf){
-  const from=14, to=42, n=to-from+1, kw=18, kh=70, W=n*kw, ok=css('--ok');
+  const from=14, to=42, n=to-from+1, kw=26, kh=110, W=n*kw, ok=css('--ok');
   let s=`<svg viewBox="0 0 ${W+2} ${kh+18}" width="100%" style="max-width:${W+2}px;cursor:pointer" shape-rendering="crispEdges">`;
   for(let i=0;i<n;i++){
     const d=from+i, m=midi(d), on=set.has(m);
     s+=`<rect data-m="${m}" x="${i*kw+1}" y="1" width="${kw}" height="${kh}" rx="2" fill="${on?(colorOf(m)||ok):'#fff'}" stroke="#555" stroke-width="0.8"/>`;
     if(d===28) s+=`<circle cx="${i*kw+1+kw/2}" cy="${kh-8}" r="2.5" fill="${on?'#fff':'#999'}" pointer-events="none"/>`;
-    if(name(d)==='C') s+=`<text x="${i*kw+1+kw/2}" y="${kh+14}" text-anchor="middle" font-size="9" fill="${css('--muted')}">C${octv(d)}</text>`;
+    if(name(d)==='C') s+=`<text x="${i*kw+1+kw/2}" y="${kh+14}" text-anchor="middle" font-size="12" fill="${css('--muted')}">C${octv(d)}</text>`;
   }
   for(let i=0;i<n-1;i++){
     const l=name(from+i); if(l==='E'||l==='B') continue;
     const m=midi(from+i)+1, on=set.has(m);
-    s+=`<rect data-m="${m}" x="${(i+1)*kw+1-5.5}" y="1" width="11" height="${kh*0.6}" rx="1.5" fill="${on?(colorOf(m)||ok):'#222'}"/>`;
+    s+=`<rect data-m="${m}" x="${(i+1)*kw+1-8}" y="1" width="16" height="${kh*0.6}" rx="1.5" fill="${on?(colorOf(m)||ok):'#222'}"/>`;
   }
   return s+'</svg>';
 }
@@ -1818,7 +1818,7 @@ function revSynth(notes, type, vol){
   }catch(e){}
 }
 function revFanfare(nb){
-  const r = 72 + mod12(rev.target.root);
+  const r = 60 + mod12(rev.target.root);
   if(!nb) return revSynth([[r,0.05,.25],[r+7,0.13,.35]], 'square', .05);
   const run = [[r,0,.12],[r+4,.09,.12],[r+7,.18,.12],[r+12,.27,.5]];
   if(nb>=2) run.push([r+16,.45,.12],[r+19,.54,.12],[r+24,.63,.8],[r+12,.63,.8],[r+7,.63,.8]);
