@@ -170,6 +170,20 @@
   body.live-free #cSym{font-size:34px;min-height:38px}
   #liveKbd{margin-top:10px}
   body.inmenu .wrap{display:none}
+  /* release notes: small corner link on the home screen, opens a panel */
+  .m-rel{position:absolute;right:12px;bottom:12px;background:none;border:0;color:var(--hi);opacity:.45;cursor:pointer;
+    font:8px 'Press Start 2P',monospace;letter-spacing:.04em;padding:8px}
+  .m-rel:hover,.m-rel:focus-visible{opacity:1;outline:none}
+  #relNotes{position:absolute;inset:0;background:rgba(0,0,0,.82);display:flex;align-items:center;justify-content:center;z-index:5;padding:16px}
+  #relNotes.hidden{display:none}
+  .rel-box{background:#000;border:2px solid var(--hi);max-width:560px;width:100%;max-height:82vh;display:flex;flex-direction:column}
+  .rel-top{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border-bottom:1px solid color-mix(in srgb,var(--hi) 40%,transparent);font-size:11px}
+  .rel-top button{background:none;border:0;color:var(--hi);font:14px monospace;cursor:pointer;padding:4px 8px}
+  #relBody{overflow:auto;padding:6px 16px 16px;text-transform:none;font:18px/1.25 VT323,monospace;color:#d8d8d8}
+  #relBody h3{font:10px 'Press Start 2P',monospace;color:var(--hi);margin:16px 0 4px;text-transform:uppercase}
+  #relBody .rel-date{color:#888;font-size:16px;margin-bottom:6px}
+  #relBody h4{color:var(--hi);font:18px VT323,monospace;margin:10px 0 2px}
+  #relBody ul{margin:0;padding-left:18px} #relBody li{margin:2px 0}
   #menu{position:fixed;inset:0;background:#000;color:var(--hi);font-family:'Press Start 2P',monospace;display:none;align-items:center;justify-content:center;z-index:50;text-transform:uppercase}
   body.inmenu #menu{display:flex}
   .m-inner{display:inline-block;padding:24px}
@@ -299,6 +313,13 @@
     <button class="m-theme" id="mTheme"><span class="m-tl">COLOR</span> <span class="m-arr">&lt;</span> <span id="mThemeName">GREEN</span> <span class="m-arr">&gt;</span></button>
     <button class="m-theme m-pages" id="mPages"><span class="m-tl">PAGES</span> <span class="m-arr">&lt;</span> <span id="mPagesName">PLAIN</span> <span class="m-arr">&gt;</span></button>
     <div class="m-hint">ARROWS + ENTER</div>
+  </div>
+  <button class="m-rel" id="mRel" type="button">v<span id="mVer"></span> · RELEASE NOTES</button>
+  <div id="relNotes" class="hidden" role="dialog" aria-modal="true" aria-labelledby="relTitle">
+    <div class="rel-box">
+      <div class="rel-top"><span id="relTitle">RELEASE NOTES</span><button id="relClose" type="button" aria-label="Close">✕</button></div>
+      <div id="relBody"></div>
+    </div>
   </div>
 </div>
 <div class="wrap">
@@ -1931,6 +1952,47 @@ function applyTheme(k){
   store.set('theme', THEMES[themeIdx][0]);
 }
 applyTheme(themeIdx);
+// ---------- release notes (newest first) ----------
+const APP_VERSION = '0.1.1';
+const RELEASES = [
+  { v:'0.1.1', date:'December 17, 2026', groups:[
+    ['Chords', [
+      'Quiz mode: a chord name appears and you play it, in any voicing.',
+      'Points and combos: 100 per chord, a streak multiplier up to ×1.9, and bonus points with a fanfare for inversions, open voicings, two hands, doubling, shell voicings and speed.',
+      'Campaign mode: Level 1 is major triads, Level 2 adds minor. Unlock the next level with 10 first-try chords in a row.',
+      'Chords now start with No key: chord names only, without Roman numerals. Pick a key to bring them back.']],
+    ['Piano practice', [
+      'Levels: Level 1 covers C–G in both hands (right hand C4–G4, left hand C3–G3). Level 2 adds F♯ and D♯.',
+      'Campaign unlocks: get 10 right in a row to unlock Level 2. Free practice is always open.',
+      'Unlocked levels are saved in your browser, and you can switch between them any time.']],
+    ['Touch piano', [
+      'One octave that opens on middle C and goes down to C3.',
+      'Slide along the green strip above the keys to move the keyboard. It snaps to a whole key.',
+      'ROLL layout for producers: keys run down the left side, and notes you play light up on a grid, then fade.',
+      'In the chord quiz, the chord you need floats over the ROLL grid.']],
+    ['Layout and look', [
+      'A clearer font for settings, answers and explanations.',
+      'The home menu fits on phones.',
+      'The staff stays fully visible above the touch piano.',
+      'A bigger on-screen keyboard on desktop.']]
+  ]},
+  { v:'0.1', date:'December 15, 2026', groups:[
+    ['First playtest build', ['Note-reading drills on a grand staff, Free Play, Chords, theory drills, MIDI, touch piano and voice input.']]
+  ]}
+];
+(function(){
+  const box=document.getElementById('relNotes'), body=document.getElementById('relBody');
+  document.getElementById('mVer').textContent = APP_VERSION;
+  body.innerHTML = RELEASES.map(r=>`<h3>Version ${r.v}</h3><div class="rel-date">${r.date}</div>` +
+    r.groups.map(([g,items])=>`<h4>${g}</h4><ul>${items.map(i=>`<li>${i}</li>`).join('')}</ul>`).join('')).join('');
+  const open=()=>{ box.classList.remove('hidden'); document.getElementById('relClose').focus(); };
+  const close=()=>{ box.classList.add('hidden'); document.getElementById('mRel').focus(); };
+  document.getElementById('mRel').addEventListener('click', e=>{ e.stopPropagation(); open(); });
+  document.getElementById('relClose').addEventListener('click', e=>{ e.stopPropagation(); close(); });
+  box.addEventListener('click', e=>{ if(e.target===box) close(); });
+  // keep the menu's arrow/enter navigation from acting while the notes are open
+  document.addEventListener('keydown', e=>{ if(box.classList.contains('hidden')) return; if(e.key==='Escape') close(); e.stopImmediatePropagation(); }, true);
+})();
 const MT = document.getElementById('mTheme'), MP = document.getElementById('mPages');
 function applyPages(on){
   pagesThemed=on; store.set('pagesThemed',on);

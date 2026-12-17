@@ -5,3 +5,18 @@
 
 Whenever the artifact is changed, copy its new `index.html` here, commit, and push to `main`
 so the GitHub Pages playtest build stays in sync.
+
+## Versions and release notes
+
+- Current version: `APP_VERSION` in `index.html` (0.1 = Dec 15 2026, 0.1.1 = Dec 17 2026).
+- Release notes live in the `RELEASES` array in `index.html` and open from the
+  "vX · RELEASE NOTES" link on the home screen. Write them in plain language for
+  playtesters: what changed, not how.
+- Not every update bumps the version. Log each shipped change under "Unreleased"
+  below. When enough has piled up to matter to players (roughly a new mode or
+  feature, or 6+ noticeable changes), tell L and suggest rolling into a new
+  version. Only bump `APP_VERSION` and add a `RELEASES` entry after L agrees,
+  then clear the Unreleased list.
+
+### Unreleased
+(nothing yet)
