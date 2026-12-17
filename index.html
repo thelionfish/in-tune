@@ -228,6 +228,7 @@
   body.mob.reveal:not(.voice) #stage > #circle{display:flex;margin-top:0;animation:cIn .25s steps(4)}
   body.mob.reveal:not(.voice) #stage > #kbd{order:2}
   @keyframes cIn{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:none}}
+  body.lvl .lvlHide{display:none !important}
   /* options menu */
   details.opts{display:flex;justify-content:flex-end;position:relative;z-index:20;margin:-6px 0 6px}
   details.opts > summary{list-style:none;display:inline-flex;align-items:center;gap:8px;margin-left:auto;cursor:pointer;
@@ -302,14 +303,20 @@
       <summary><span class="optsLbl">Options</span><span id="optsSum"></span><span class="caret">▾</span></summary>
       <div class="optsBody">
         <div class="row">
+          <label class="small">Level</label>
+          <div class="seg" id="lvlSeg">
+            <button data-v="1">1 · C–G</button><button data-v="2">2 · + F♯ D♯</button><button data-v="free">Free</button>
+          </div>
+        </div>
+        <div class="row">
           <label class="small">Clef</label>
           <div class="seg" id="clefSeg">
             <button data-v="treble">G</button><button data-v="bass">F</button><button data-v="both" class="on">Both</button>
           </div>
         </div>
         <div class="row">
-          <label class="small">Key</label>
-          <select id="keySel" style="font:500 13px VT323;padding:6px 8px;border-radius:10px;border:1px solid var(--line);background:var(--paper);color:var(--ink)"></select>
+          <label class="small lvlHide">Key</label>
+          <select id="keySel" class="lvlHide" style="font:500 13px VT323;padding:6px 8px;border-radius:10px;border:1px solid var(--line);background:var(--paper);color:var(--ink)"></select>
         </div>
         <div class="row">
           <label class="small">Label</label>
@@ -336,8 +343,8 @@
           </div>
         </div>
         <div class="row">
-          <label class="small">Notes</label>
-          <div class="seg" id="poolSeg">
+          <label class="small lvlHide">Notes</label>
+          <div class="seg lvlHide" id="poolSeg">
             <button data-v="lines" class="on">Lines</button><button data-v="spaces">Spaces</button><button data-v="all">Lines + spaces</button><button data-v="ext">+ Ledgers</button>
           </div>
         </div>
@@ -458,6 +465,10 @@ const octv = d => Math.floor(d/7);
 const spell = d => name(d)+accSym(accOf(name(d)));
 const spellO = d => spell(d)+octv(d);
 const kmidi = d => midi(d)+accOf(name(d));
+// drill items: {clef, d, a} — a = +1 for a written sharp (levels add F♯ / D♯)
+const itMidi = it => (lvlOn() ? midi(it.d) : kmidi(it.d)) + (it.a||0);   // levels are in C: no key signature
+const itId = it => name(it.d) + (it.a ? '#' : '');
+const itSpell = it => (it.a || lvlOn()) ? name(it.d)+(it.a?'♯':'')+octv(it.d) : spellO(it.d);
 const midi = d => 12*(octv(d)+1) + SEMI[((d%7)+7)%7];
 // scale degrees, solfège, note colors (degrees count from the major tonic of the selected key)
 const PAL7 = ['#d6409f','#f76b15','#e2b100','#30a46c','#12a5b8','#3e63dd','#8e4ec6'];
@@ -493,9 +504,9 @@ const store = {
 
 // ---------- audio ----------
 let ac=null;
-function play(d, raw, quiet){   // quiet = sound only: no circle/keyboard reveal
+function play(d, raw, quiet, a){   // quiet = sound only: no circle/keyboard reveal; a = extra sharp
   voice.muteUntil = performance.now()+1300;
-  const mm = raw ? midi(d) : kmidi(d);
+  const mm = (raw ? midi(d) : kmidi(d)) + (a||0);
   if(!quiet) light(mm);
   if(!quiet && !document.getElementById('sound').checked) return;
   try{
@@ -601,7 +612,7 @@ function grandSVG(notes, opts={}){
   const y0 = tPadTop, y1 = tH + bPadTop + 4*S, ym = (y0+y1)/2, h = y1-y0;
   const lc = css('--sline'), ink = css('--sink');
   const meas = measureLayout(1, sw);
-  const common = {width:sw, flush:true, stems: opts.stems ?? true, keysig:true, measures:meas, bare:true};
+  const common = {width:sw, flush:true, stems: opts.stems ?? true, keysig:opts.keysig!==false, measures:meas, bare:true};
   const mk = opts.marker;
   let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${W}px" xmlns="http://www.w3.org/2000/svg"><rect width="${W}" height="${H}" fill="${css('--sbg')}"/>`;
   // brace
@@ -863,7 +874,7 @@ function voiceTick(){
   const mf=[...voice.hist].sort((a,b)=>a-b)[Math.floor(voice.hist.length/2)];
   let ok=false, prog=0;
   if(inputMode==='voice' && cur && !locked){
-    const target=kmidi(cur.d), tol=+document.getElementById('tolSel').value, exact=document.getElementById('exact').checked;
+    const target=itMidi(cur), tol=+document.getElementById('tolSel').value, exact=document.getElementById('exact').checked;
     let diff=mf-target;
     if(!exact){ diff=((diff%12)+12)%12; if(diff>6) diff-=12; }
     ok = Math.abs(diff*100) <= tol;
@@ -872,7 +883,7 @@ function voiceTick(){
       voice.wrongNote=null;
       if(!voice.holdStart) voice.holdStart=now;
       prog=(now-voice.holdStart)/VOICE_HOLD;
-      if(prog>=1){ resetVoiceRound(); drawTuner(mf,true,1); answer(name(cur.d), L.txt+' '+L.ctxt); return; }
+      if(prog>=1){ resetVoiceRound(); drawTuner(mf,true,1); answer(itId(cur), L.txt+' '+L.ctxt); return; }
     } else {
       voice.holdStart=0;
       if(L.n!==voice.wrongNote){ voice.wrongNote=L.n; voice.wrongStart=now; voice.wrongFired=false; }
@@ -904,11 +915,18 @@ function startMic(){
 
 function playTarget(){
   if(!seq.length) return;
-  seq.forEach((n,i)=>setTimeout(()=>play(n.d, false, true), i*420));
+  seq.forEach((n,i)=>setTimeout(()=>play(n.d, lvlOn(), true, n.a), i*420));
 }
 document.getElementById('hearBtn').onclick = playTarget;
 // ---------- drill ----------
 let clefMode = store.get('clefMode','both'), poolMode = store.get('poolMode','lines');
+// Levels (five-finger positions): RH C4–G4, LH C3–G3; level 2 adds F♯ and D♯. 'free' = the Notes setting.
+let level = store.get('level','1');
+const LEVELS = {
+  1: { treble:[[28],[29],[30],[31],[32]], bass:[[21],[22],[23],[24],[25]] },
+  2: { treble:[[28],[29],[29,1],[30],[31],[31,1],[32]], bass:[[21],[22],[22,1],[23],[24],[24,1],[25]] }
+};
+const lvlOn = () => level!=='free';
 let stats = store.get('stats', {}); // key "clef:d" -> {r,w}
 let streak=0, best=store.get('best',0), times=store.get('times',[]), tot=store.get('tot',{r:0,w:0});
 let lineMode = store.get('lineMode','single');
@@ -918,6 +936,7 @@ let seq=[], idx=0, cur=null, done=false, t0=0, locked=false, wrongThisRound=fals
 function pool(){
   const clefs = clefMode==='both'?['treble','bass']:[clefMode];
   const out=[];
+  if(lvlOn()){ clefs.forEach(cl=>LEVELS[level][cl].forEach(([d,a])=>out.push(a?{clef:cl,d,a}:{clef:cl,d}))); return out; }
   clefs.forEach(cl=>{
     const P=POOLS[cl]; let ds=[];
     if(poolMode==='lines') ds=P.lines;
@@ -929,7 +948,7 @@ function pool(){
   return out;
 }
 function weight(it){
-  const st = stats[it.clef+':'+it.d] || {r:0,w:0};
+  const st = stats[it.clef+':'+it.d+(it.a?'#':'')] || {r:0,w:0};
   return 1 + st.w*2 / (1 + st.r*0.5) + (st.r+st.w===0 ? 1 : 0);
 }
 function pick(choices){
@@ -940,11 +959,11 @@ function pick(choices){
 function next(){
   const P = pool(), prev = seq[seq.length-1];
   let first = P;
-  if(prev && P.length>1) first = P.filter(p=>!(p.clef===prev.clef&&p.d===prev.d));
+  if(prev && P.length>1) first = P.filter(p=>!(p.clef===prev.clef&&p.d===prev.d&&(p.a||0)===(prev.a||0)));
   seq = [pick(first)];
   if(lineMode==='line'){
     // smooth motion: step or small leap, same clef. Lines-only/spaces-only pools move by 3rds (or a 5th).
-    const maxLeap = (poolMode==='lines'||poolMode==='spaces') ? 4 : 3;
+    const maxLeap = (!lvlOn() && (poolMode==='lines'||poolMode==='spaces')) ? 4 : 3;
     // grand staff: every line uses both staves — pick a clef pattern with at least one switch
     const GP = [['treble','bass','treble'],['bass','treble','bass'],['treble','treble','bass'],['bass','bass','treble'],['treble','bass','bass'],['bass','treble','treble']];
     const pat = clefMode==='both' ? GP.filter(g=>g[0]===seq[0].clef)[Math.floor(Math.random()*3)] : null;
@@ -974,13 +993,13 @@ function drawDrill(){
   const grand = clefMode==='both';
   const meas = measureLayout(1, grand ? STAFF_W-BRACE_W : STAFF_W), xs = slotsIn(meas[0], seq.length, seq.length>1?60:0);
   const ok = css('--ok');
-  const notes = seq.map((n,i)=>({d:n.d, clef:n.clef, x:xs[i], color:(i<idx || done) ? (noteColor(n.d)||ok) : (i===idx && wrongFlash) ? css('--bad') : undefined}));
+  const notes = seq.map((n,i)=>({d:n.d, clef:n.clef, acc:n.a?'sharp':null, x:xs[i], color:(i<idx || done) ? (noteColor(n.d)||ok) : (i===idx && wrongFlash) ? css('--bad') : undefined}));
   const mk = (!done && seq.length>1) ? xs[idx] : null;
-  const base = {width:STAFF_W, flush:true, measures:meas, stems:true, keysig:true};
+  const base = {width:STAFF_W, flush:true, measures:meas, stems:true, keysig:!lvlOn()};
   const el = document.getElementById('drillStaff');
   if(grand){
     el.classList.add('grand');
-    el.innerHTML = grandSVG(notes, {width:STAFF_W, marker: mk!=null ? {clef:cur.clef, x:mk} : null});
+    el.innerHTML = grandSVG(notes, {width:STAFF_W, keysig:!lvlOn(), marker: mk!=null ? {clef:cur.clef, x:mk} : null});
   } else {
     el.classList.remove('grand');
     el.innerHTML = staffSVG(cur.clef, notes, {...base, marker: mk});
@@ -990,11 +1009,12 @@ function drawDrill(){
 const SHARP = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
 function onMidi(m){
   if(!cur || locked || document.body.classList.contains('live')) return;
-  const want = kmidi(cur.d), pressed = SHARP[m%12] + (Math.floor(m/12)-1);
+  const want = itMidi(cur), pressed = SHARP[m%12] + (Math.floor(m/12)-1);
   const exact = document.getElementById('exact').checked;
-  if(m===want || (!exact && m%12===((want%12)+12)%12)){ answer(name(cur.d), pressed); return; }
+  if(m===want || (!exact && m%12===((want%12)+12)%12)){ answer(itId(cur), pressed); return; }
   let hint='';
-  if(m%12===((want%12)+12)%12) hint=' — right note, wrong octave';
+  if(lvlOn()) hint = m%12===((want%12)+12)%12 ? ' — right note, wrong octave' : (cur.a && m===want-1) ? ' — look for the sharp' : '';
+  else if(m%12===((want%12)+12)%12) hint=' — right note, wrong octave';
   else if(Math.abs(m-want)===1 && accOf(name(cur.d))!==0) hint=' — check the key signature';
   else if(SEMI.indexOf(m%12)>=0 && LET[SEMI.indexOf(m%12)]===name(cur.d)) hint=' — check the key signature';
   answer(null, pressed+hint);
@@ -1029,15 +1049,15 @@ function answer(letter, pressed){
   if(!cur || locked) return;
   document.querySelectorAll('#answers button').forEach(b=>b.className='');
   const btn = [...document.querySelectorAll('#answers button')].find(b=>b.dataset.l===letter);
-  const k = cur.clef+':'+cur.d; stats[k] = stats[k] || {r:0,w:0};
+  const k = cur.clef+':'+cur.d+(cur.a?'#':''); stats[k] = stats[k] || {r:0,w:0};
   const fb=document.getElementById('fb');
-  if(letter!==name(cur.d)){
+  if(letter!==itId(cur)){
     if(!wrongThisRound){ stats[k].w++; tot.w++; streak=0; }
     wrongThisRound=true;
     if(btn) btn.className='wrong';
     wrongFlash=true; drawDrill(); clearTimeout(flashT); flashT=setTimeout(()=>{ wrongFlash=false; if(cur) drawDrill(); },550);
     fb.style.color=css('--bad');
-    fb.textContent='Not '+(pressed||letter)+'. Try again.' + (seq.length>1?` (note ${idx+1} of 3)`:'');
+    fb.textContent='Not '+(pressed||String(letter).replace('#','♯'))+'. Try again.' + (seq.length>1?` (note ${idx+1} of 3)`:'');
     save(); renderStats(); return;
   }
   if(!wrongThisRound){
@@ -1046,11 +1066,11 @@ function answer(letter, pressed){
     stats[k].r++; tot.r++; streak++; best=Math.max(best,streak);
   }
   if(btn) btn.className='right';
-  if(document.getElementById('showKbd').checked) document.getElementById('kbd').innerHTML = keyboardSVG(kmidi(cur.d), noteColor(cur.d));
+  if(document.getElementById('showKbd').checked) document.getElementById('kbd').innerHTML = keyboardSVG(itMidi(cur), noteColor(cur.d));
   const fv = freshVel(), lab = degLabel(cur.d);
-  play(cur.d);
+  play(cur.d, lvlOn(), false, cur.a);
   fb.style.color=css('--ok');
-  fb.textContent = spellO(cur.d) + (lab?' · '+lab:'') + (kmidi(cur.d)===60?' — middle C':'') + (fv!=null?' · '+DYN(fv):'');
+  fb.textContent = itSpell(cur) + (lab&&!cur.a?' · '+lab:'') + (itMidi(cur)===60?' — middle C':'') + (fv!=null?' · '+DYN(fv):'');
   save(); renderStats();
   if(idx < seq.length-1){
     idx++; cur=seq[idx]; wrongThisRound=false; t0=performance.now(); resetVoiceRound();
@@ -1062,9 +1082,9 @@ function answer(letter, pressed){
   const mob = isMob() && !document.body.classList.contains('voice');
   if(mob){ reveal(true); setTimeout(confetti, 120); }
   if(seq.length>1){
-    fb.textContent = seq.map(n=>spellO(n.d)+(degLabel(n.d)?' '+degLabel(n.d):'')).join(' – ');
+    fb.textContent = seq.map(n=>itSpell(n)+(degLabel(n.d)&&!n.a?' '+degLabel(n.d):'')).join(' – ');
     if(mob) trail=[];   // the circle links this line's notes one by one as they replay
-    seq.forEach((n,i)=>setTimeout(()=>play(n.d), 450+i*380));
+    seq.forEach((n,i)=>setTimeout(()=>play(n.d, lvlOn(), false, n.a), 450+i*380));
     setTimeout(next, 450+seq.length*380+(mob?1100:700));
   } else setTimeout(next, (wrongThisRound?1300:700)+(mob?600:0));
 }
@@ -1077,23 +1097,28 @@ function renderStats(){
   document.getElementById('sTime').textContent = times.length? (times.reduce((a,b)=>a+b,0)/times.length).toFixed(1)+'s':'–';
   // per-note chips for current pool
   const chips = pool().map(it=>{
-    const st=stats[it.clef+':'+it.d]; if(!st||st.r+st.w===0) return '';
+    const st=stats[it.clef+':'+it.d+(it.a?'#':'')]; if(!st||st.r+st.w===0) return '';
     const pct=Math.round(100*st.r/(st.r+st.w));
     const col = pct>=90?css('--ok'):pct>=70?css('--muted'):css('--bad');
-    return `<span class="chip">${it.clef==='treble'?'G':'F'}·<i>${spellO(it.d)}</i> <span style="color:${col}">${pct}%</span></span>`;
+    return `<span class="chip">${it.clef==='treble'?'G':'F'}·<i>${itSpell(it)}</i> <span style="color:${col}">${pct}%</span></span>`;
   }).join('');
   document.getElementById('chips').innerHTML = chips;
 }
 
 // build answer buttons
-function renderAnswers(){ const el=document.getElementById('answers'); if(!el) return; el.innerHTML = LET.map(l=>`<button data-l="${l}">${l}${accSym(accOf(l))}</button>`).join(''); }
+function renderAnswers(){
+  const el=document.getElementById('answers'); if(!el) return;
+  // levels: only the notes in play (C–G, plus D♯ F♯ at level 2)
+  const ids = !lvlOn() ? LET : level==='1' ? ['C','D','E','F','G'] : ['C','D','D#','E','F','F#','G'];
+  el.innerHTML = ids.map(l=>`<button data-l="${l}">${l.replace('#','♯')}${l.length===1&&!lvlOn()?accSym(accOf(l)):''}</button>`).join('');
+}
 renderAnswers();
 document.getElementById('answers')?.addEventListener('click',e=>{ const b=e.target.closest('button'); if(b) answer(b.dataset.l); });
 document.addEventListener('keydown',e=>{
   if(document.getElementById('drill').classList.contains('hidden')) return;
   const l=e.key.toUpperCase();
   if(l==='H'){ e.preventDefault(); playTarget(); return; }
-  if(LET.includes(l)){ e.preventDefault(); answer(l); }
+  if(LET.includes(l)){ e.preventDefault(); answer(l + (e.shiftKey && lvlOn() ? '#' : '')); }
 });
 function seg(id, getV, setV){
   const el=document.getElementById(id);
@@ -1108,7 +1133,7 @@ function optsSummary(){
   const el=document.getElementById('optsSum'); if(!el) return;
   const on=id=>{ const b=document.querySelector('#'+id+' button.on'); return b?b.textContent.trim():''; };
   const ks=document.getElementById('keySel'), k=ks&&ks.selectedOptions[0]?ks.selectedOptions[0].textContent.trim():'';
-  el.textContent=[on('clefSeg')==='Both'?'Grand staff':on('clefSeg')+' clef', k, on('modeSeg'), on('poolSeg')].filter(Boolean).join(' · ');
+  el.textContent=(lvlOn() ? ['Level '+level, on('clefSeg')==='Both'?'Both hands':on('clefSeg')+' clef', on('modeSeg')] : [on('clefSeg')==='Both'?'Grand staff':on('clefSeg')+' clef', k, on('modeSeg'), on('poolSeg')]).filter(Boolean).join(' · ');
 }
 (()=>{ const m=document.getElementById('optsMenu');
   m.addEventListener('click',()=>setTimeout(optsSummary,0)); m.addEventListener('change',()=>setTimeout(optsSummary,0));
@@ -1118,6 +1143,11 @@ function optsSummary(){
 setTimeout(optsSummary,0);
 seg('clefSeg', ()=>clefMode, v=>{clefMode=v; store.set('clefMode',v)});
 seg('poolSeg', ()=>poolMode, v=>{poolMode=v; store.set('poolMode',v)});
+function syncLevel(){
+  document.body.classList.toggle('lvl', lvlOn());
+  renderAnswers(); setTimeout(optsSummary,0);
+}
+seg('lvlSeg', ()=>level, v=>{ level=v; store.set('level',v); syncLevel(); });
 keySig = store.get('keySig',0);
 (function(){
   const sel=document.getElementById('keySel');
@@ -1125,7 +1155,7 @@ keySig = store.get('keySig',0);
   sel.value=String(keySig);
   sel.onchange=()=>{ keySig=+sel.value; store.set('keySig',keySig); renderAnswers(); seq=[]; streak=0; next(); renderStats(); };
 })();
-renderAnswers();
+syncLevel();
 labelMode = store.get('labelMode','off'); colorMode = store.get('colorMode','off');
 (function(){
   const ls=document.getElementById('labSel'); ls.value=labelMode;
