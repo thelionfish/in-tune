@@ -19,4 +19,4 @@ so the GitHub Pages playtest build stays in sync.
   then clear the Unreleased list.
 
 ### Unreleased
-(nothing yet)
+- New RHYTHM practice (menu → PRACTICE): wood-block metronome with tempo 40–200 and 2/4, 3/4, 4/4, 5/4, 6/8; two-bar rhythm on a percussion staff with red beat markers; every beat judged (✓ on time, ✕ early/late/missed, ms offset); mute individual click beats; timing window Tight/Normal/Relaxed; tap pad, any key or MIDI; timing-offset setting; on-time %, average early/late, streak and best.
