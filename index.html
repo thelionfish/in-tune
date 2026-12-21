@@ -2044,8 +2044,13 @@ function rhHit(ts){
   let best=null;
   RH.beats.forEach(b=>{ if(b.count) return; const d=h-b.perf; if(Math.abs(d)<=half && (!best || Math.abs(d)<Math.abs(h-best.perf))) best=b; });
   if(!best) return;
-  if(best.judged){ if(best.res==='ok'){ best.res='off'; RH.stats.ok--; RH.stats.streak=0; rhMark(best.slot,'off','extra'); rhStatsUI(); } return; }  // doubled stroke
-  best.judged=true; rhJudge(best, h-best.perf);
+  // chords: notes struck together (within 120 ms of the beat's first stroke) are one hit, timed by that first stroke
+  if(best.judged){
+    if(best.first!=null && h-best.first<=120) return;
+    if(best.res==='ok'){ best.res='off'; RH.stats.ok--; RH.stats.streak=0; rhMark(best.slot,'off','2×'); rhStatsUI(); }   // a separate second stroke on the same beat
+    return;
+  }
+  best.judged=true; best.first=h; rhJudge(best, h-best.perf);
 }
 function rhJudge(b, off){
   const s=RH.stats; s.total++;
