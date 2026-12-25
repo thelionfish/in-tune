@@ -1777,8 +1777,8 @@ function tone(mm){
   ks.innerHTML = '<option value="none">No key</option>' + document.getElementById('keySel').innerHTML;
   ks.onchange = ()=>{
     if(ks.value==='none'){ chordNoKey=true; store.set('chordNoKey',true); syncNoKey(); if(revOn()) rev.target=null; drawLive(); return; }
-    chordNoKey=false; store.set('chordNoKey',false); syncNoKey();
-    keySig=+ks.value; store.set('keySig',keySig); const d=document.getElementById('keySel'); d.value=ks.value; renderAnswers(); setTimeout(optsSummary,0); if(revOn()) rev.target=null; drawLive(); };
+    keySig=+ks.value; store.set('keySig',keySig);        // read the pick before syncNoKey() rewrites the select
+    chordNoKey=false; store.set('chordNoKey',false); syncNoKey(); const d=document.getElementById('keySel'); d.value=ks.value; renderAnswers(); setTimeout(optsSummary,0); if(revOn()) rev.target=null; drawLive(); };
   const ts = document.getElementById('liveTon');
   const sync = ()=>ts.querySelectorAll('button').forEach(b=>b.classList.toggle('on', b.dataset.v===tonality));
   sync();
